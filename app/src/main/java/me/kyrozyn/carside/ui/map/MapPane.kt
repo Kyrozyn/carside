@@ -478,19 +478,19 @@ fun MapPane(
             }
         }
 
-        // Kontrol peta di kiri atas (bebas dari kartu Coolwalk di sisi kanan)
-        Column(
+        // Kontrol peta horizontal di kiri atas (selaras dengan preview)
+        androidx.compose.foundation.layout.Row(
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(start = 10.dp, top = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .padding(start = 16.dp, top = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             if (onNavigationClick != null) {
                 MapControlButton(
                     icon = Icons.Default.Navigation,
                     contentDescription = "Kembali ke navigasi",
-                    tintOverride = androidx.compose.ui.graphics.Color(0xFF18E0FF),
+                    tintOverride = androidx.compose.ui.graphics.Color(0xFF2CE8FF),
                     onClick = onNavigationClick,
                 )
             }
@@ -510,7 +510,7 @@ fun MapPane(
             MapControlButton(
                 icon = Icons.Default.MyLocation,
                 contentDescription = "Lokasi saya",
-                tintOverride = androidx.compose.ui.graphics.Color(0xFF18E0FF),
+                tintOverride = androidx.compose.ui.graphics.Color(0xFF2CE8FF),
                 onClick = {
                     userLocation?.let { loc ->
                         mapState.map?.let { map ->
@@ -538,13 +538,13 @@ fun MapPane(
         Surface(
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .padding(start = 10.dp, bottom = 12.dp),
+                .padding(start = 16.dp, bottom = 16.dp),
             shape = RoundedCornerShape(21.dp),
-            color = androidx.compose.ui.graphics.Color(0xFF0E1117).copy(alpha = 0.92f),
+            color = androidx.compose.ui.graphics.Color(0xFF13171F).copy(alpha = 0.90f),
             shadowElevation = 6.dp,
             border = androidx.compose.foundation.BorderStroke(
                 1.dp,
-                androidx.compose.ui.graphics.Color.White.copy(alpha = 0.10f),
+                androidx.compose.ui.graphics.Color.White.copy(alpha = 0.11f),
             ),
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {

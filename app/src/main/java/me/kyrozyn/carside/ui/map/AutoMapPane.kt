@@ -43,9 +43,13 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Directions
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.LocalCafe
+import androidx.compose.material.icons.filled.LocalGasStation
+import androidx.compose.material.icons.filled.LocalParking
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Traffic
@@ -492,116 +496,41 @@ fun AutoMapPane(
             )
         }
 
-        // ── FLOATING CONTROLS SISI KIRI PETA (Gaya Android Auto Coolwalk) ──
-        Column(
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(start = 10.dp, top = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            FloatingControlIconButton(
-                icon = Icons.Default.Settings,
-                contentDescription = "Pengaturan",
-                isActive = false,
-                onClick = onOpenSettings,
-            )
-            FloatingControlIconButton(
-                icon = Icons.Default.Traffic,
-                contentDescription = "Lalu Lintas",
-                isActive = isTrafficEnabled,
-                onClick = { isTrafficEnabled = !isTrafficEnabled },
-            )
-            FloatingControlIconButton(
-                icon = Icons.Default.MyLocation,
-                contentDescription = "Lokasi Saya",
-                isActive = !isCameraFollowingUser,
-                onClick = {
-                    isCameraFollowingUser = true
-                    recenterTrigger = System.currentTimeMillis()
-                },
-            )
-            FloatingControlIconButton(
-                icon = Icons.Default.Layers,
-                contentDescription = "Tipe Peta",
-                isActive = isSatellite,
-                onClick = { isSatellite = !isSatellite },
-            )
-        }
-
-        // ── PILL ZOOM + / - (Pojok Kiri Bawah ala Android Auto Coolwalk) ──
-        Surface(
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(start = 10.dp, bottom = 12.dp)
-                .width(42.dp),
-            shape = RoundedCornerShape(21.dp),
-            color = Color(0xFF0E1117).copy(alpha = 0.92f),
-            shadowElevation = 6.dp,
-            border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                IconButton(
-                    onClick = { zoomEvent = System.currentTimeMillis() to 1f },
-                    modifier = Modifier.size(42.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = "Perbesar",
-                        tint = Color.White,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-                HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = 8.dp),
-                    color = Color.White.copy(alpha = 0.14f),
-                )
-                IconButton(
-                    onClick = { zoomEvent = System.currentTimeMillis() to -1f },
-                    modifier = Modifier.size(42.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Remove,
-                        contentDescription = "Perkecil",
-                        tint = Color.White,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-            }
-        }
-
-        // ── TOP BAR: Pencarian Android Auto & Kategori Cepat ───────────
+        // ── TOP BAR: Search + Kategori Cepat dalam 1 baris (sesuai preview) ──
         if (!isNavigating) {
-            Box(
+            Row(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .fillMaxWidth()
-                    .padding(start = 62.dp, top = 12.dp, end = 316.dp),
+                    .padding(start = 16.dp, top = 14.dp, end = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Surface(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp),
-                    shape = RoundedCornerShape(24.dp),
-                    color = Color(0xFF101319).copy(alpha = 0.92f),
-                    shadowElevation = 8.dp,
+                        .width(235.dp)
+                        .height(44.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color(0xFF13171F).copy(alpha = 0.88f),
+                    shadowElevation = 6.dp,
                     border = androidx.compose.foundation.BorderStroke(
                         1.dp,
-                        Color.White.copy(alpha = 0.10f),
+                        Color.White.copy(alpha = 0.11f),
                     ),
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(horizontal = 14.dp),
+                            .padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
                             imageVector = Icons.Default.Search,
                             contentDescription = "Cari",
-                            tint = Color(0xFF18E0FF),
-                            modifier = Modifier.size(22.dp),
+                            tint = Color.White.copy(alpha = 0.65f),
+                            modifier = Modifier.size(19.dp),
                         )
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(6.dp))
                         OutlinedTextField(
                             value = searchQuery,
                             onValueChange = { query ->
@@ -624,8 +553,8 @@ fun AutoMapPane(
                             placeholder = {
                                 Text(
                                     "Cari tujuan...",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = Color.White.copy(alpha = 0.6f),
+                                    fontSize = 13.sp,
+                                    color = Color.White.copy(alpha = 0.55f),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -635,7 +564,7 @@ fun AutoMapPane(
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedTextColor = Color.White,
                                 unfocusedTextColor = Color.White,
-                                cursorColor = Color(0xFF18E0FF),
+                                cursorColor = Color(0xFF2CE8FF),
                                 focusedBorderColor = Color.Transparent,
                                 unfocusedBorderColor = Color.Transparent,
                             ),
@@ -646,14 +575,58 @@ fun AutoMapPane(
                                     searchQuery = ""
                                     searchResults = emptyList()
                                 },
-                                modifier = Modifier.size(32.dp),
+                                modifier = Modifier.size(28.dp),
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Close,
                                     contentDescription = "Hapus",
                                     tint = Color.White.copy(alpha = 0.7f),
-                                    modifier = Modifier.size(18.dp),
+                                    modifier = Modifier.size(16.dp),
                                 )
+                            }
+                        }
+                    }
+                }
+
+                // Chips Kategori Cepat sejajar di sebelah kanan search bar
+                if (!effectiveApiKey.isNullOrBlank()) {
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        QuickCategoryChip(Icons.Default.LocalGasStation, "SPBU") {
+                            searchQuery = "SPBU terdekat"
+                            coroutineScope.launch {
+                                isSearching = true
+                                searchResults = GoogleMapsHelper.searchPlaces(context, "SPBU", userLocation, effectiveApiKey)
+                                isSearching = false
+                            }
+                        }
+                        QuickCategoryChip(Icons.Default.Restaurant, "Restoran") {
+                            searchQuery = "Restoran terdekat"
+                            coroutineScope.launch {
+                                isSearching = true
+                                searchResults = GoogleMapsHelper.searchPlaces(context, "Restoran", userLocation, effectiveApiKey)
+                                isSearching = false
+                            }
+                        }
+                        QuickCategoryChip(Icons.Default.LocalParking, "Parkir") {
+                            searchQuery = "Tempat parkir"
+                            coroutineScope.launch {
+                                isSearching = true
+                                searchResults = GoogleMapsHelper.searchPlaces(context, "Parkir", userLocation, effectiveApiKey)
+                                isSearching = false
+                            }
+                        }
+                        QuickCategoryChip(Icons.Default.LocalCafe, "Kafe") {
+                            searchQuery = "Kafe terdekat"
+                            coroutineScope.launch {
+                                isSearching = true
+                                searchResults = GoogleMapsHelper.searchPlaces(context, "Kafe", userLocation, effectiveApiKey)
+                                isSearching = false
                             }
                         }
                     }
@@ -666,9 +639,9 @@ fun AutoMapPane(
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .fillMaxWidth()
-                        .padding(start = 62.dp, top = 66.dp, end = 316.dp)
+                        .padding(start = 16.dp, top = 120.dp, end = 342.dp)
                         .clickable { onOpenSettings() },
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.95f),
                     shadowElevation = 4.dp,
                 ) {
@@ -694,49 +667,6 @@ fun AutoMapPane(
                         }
                     }
                 }
-            } else {
-                // Chips Kategori Cepat (SPBU, Restoran, Parkir, Kafe)
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .fillMaxWidth()
-                        .padding(start = 62.dp, top = 66.dp, end = 316.dp)
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    QuickCategoryChip("⛽ SPBU") {
-                        searchQuery = "SPBU terdekat"
-                        coroutineScope.launch {
-                            isSearching = true
-                            searchResults = GoogleMapsHelper.searchPlaces(context, "SPBU", userLocation, effectiveApiKey)
-                            isSearching = false
-                        }
-                    }
-                    QuickCategoryChip("🍽️ Restoran") {
-                        searchQuery = "Restoran terdekat"
-                        coroutineScope.launch {
-                            isSearching = true
-                            searchResults = GoogleMapsHelper.searchPlaces(context, "Restoran", userLocation, effectiveApiKey)
-                            isSearching = false
-                        }
-                    }
-                    QuickCategoryChip("🅿️ Parkir") {
-                        searchQuery = "Tempat parkir"
-                        coroutineScope.launch {
-                            isSearching = true
-                            searchResults = GoogleMapsHelper.searchPlaces(context, "Parkir", userLocation, effectiveApiKey)
-                            isSearching = false
-                        }
-                    }
-                    QuickCategoryChip("☕ Kafe") {
-                        searchQuery = "Kafe terdekat"
-                        coroutineScope.launch {
-                            isSearching = true
-                            searchResults = GoogleMapsHelper.searchPlaces(context, "Kafe", userLocation, effectiveApiKey)
-                            isSearching = false
-                        }
-                    }
-                }
             }
 
             // Hasil Pencarian Floating
@@ -747,18 +677,18 @@ fun AutoMapPane(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .fillMaxWidth()
-                    .padding(start = 62.dp, top = 112.dp, end = 316.dp),
+                    .padding(start = 16.dp, top = 66.dp, end = 342.dp),
             ) {
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = 240.dp),
-                    shape = RoundedCornerShape(20.dp),
-                    color = Color(0xFF101319).copy(alpha = 0.96f),
+                    shape = RoundedCornerShape(18.dp),
+                    color = Color(0xFF13171F).copy(alpha = 0.96f),
                     shadowElevation = 10.dp,
                     border = androidx.compose.foundation.BorderStroke(
                         1.dp,
-                        Color.White.copy(alpha = 0.10f),
+                        Color.White.copy(alpha = 0.11f),
                     ),
                 ) {
                     if (isSearching) {
@@ -770,7 +700,7 @@ fun AutoMapPane(
                         ) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(28.dp),
-                                color = Color(0xFF18E0FF),
+                                color = Color(0xFF2CE8FF),
                             )
                         }
                     } else {
@@ -802,7 +732,7 @@ fun AutoMapPane(
                                     Icon(
                                         imageVector = Icons.Default.Place,
                                         contentDescription = null,
-                                        tint = Color(0xFF18E0FF),
+                                        tint = Color(0xFF2CE8FF),
                                         modifier = Modifier.size(22.dp),
                                     )
                                     Spacer(Modifier.width(12.dp))
@@ -828,6 +758,84 @@ fun AutoMapPane(
                             }
                         }
                     }
+                }
+            }
+        }
+
+        // ── BARIS KONTROL PETA HORIZONTAL DI BAWAH SEARCH BAR (sesuai preview) ──
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(start = 16.dp, top = if (isNavigating) 14.dp else 68.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FloatingControlIconButton(
+                icon = Icons.Default.Settings,
+                contentDescription = "Pengaturan",
+                isActive = false,
+                onClick = onOpenSettings,
+            )
+            FloatingControlIconButton(
+                icon = Icons.Default.Traffic,
+                contentDescription = "Lalu Lintas",
+                isActive = isTrafficEnabled,
+                onClick = { isTrafficEnabled = !isTrafficEnabled },
+            )
+            FloatingControlIconButton(
+                icon = Icons.Default.MyLocation,
+                contentDescription = "Lokasi Saya",
+                isActive = !isCameraFollowingUser,
+                onClick = {
+                    isCameraFollowingUser = true
+                    recenterTrigger = System.currentTimeMillis()
+                },
+            )
+            FloatingControlIconButton(
+                icon = Icons.Default.Layers,
+                contentDescription = "Tipe Peta",
+                isActive = isSatellite,
+                onClick = { isSatellite = !isSatellite },
+            )
+        }
+
+        // ── PILL ZOOM + / - (Pojok Kiri Bawah sesuai preview) ──
+        Surface(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = 16.dp, bottom = 16.dp)
+                .width(42.dp),
+            shape = RoundedCornerShape(21.dp),
+            color = Color(0xFF13171F).copy(alpha = 0.90f),
+            shadowElevation = 6.dp,
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.11f)),
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                IconButton(
+                    onClick = { zoomEvent = System.currentTimeMillis() to 1f },
+                    modifier = Modifier.size(42.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = "Perbesar",
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                    color = Color.White.copy(alpha = 0.14f),
+                )
+                IconButton(
+                    onClick = { zoomEvent = System.currentTimeMillis() to -1f },
+                    modifier = Modifier.size(42.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Remove,
+                        contentDescription = "Perkecil",
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
             }
         }
@@ -2216,22 +2224,40 @@ private fun applyGoogleMapDarkStyle(map: GoogleMap) {
 }
 
 @Composable
-private fun QuickCategoryChip(label: String, onClick: () -> Unit) {
+private fun QuickCategoryChip(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    onClick: () -> Unit,
+) {
     Surface(
         shape = RoundedCornerShape(50),
-        color = Color(0xFF101319).copy(alpha = 0.88f),
+        color = Color(0xFF13171F).copy(alpha = 0.88f),
         shadowElevation = 4.dp,
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.11f)),
         modifier = Modifier
+            .height(40.dp)
             .clip(RoundedCornerShape(50))
             .clickable(onClick = onClick),
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = Color.White,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-        )
+        Row(
+            modifier = Modifier.padding(horizontal = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = Color.White.copy(alpha = 0.78f),
+                modifier = Modifier.size(16.dp),
+            )
+            Text(
+                text = label,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                color = Color.White,
+                maxLines = 1,
+            )
+        }
     }
 }
 

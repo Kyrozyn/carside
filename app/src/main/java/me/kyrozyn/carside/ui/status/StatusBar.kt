@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Podcasts
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -57,18 +58,18 @@ import me.kyrozyn.carside.domain.model.CompassHeading
 import me.kyrozyn.carside.media.IncomingMessageHint
 import me.kyrozyn.carside.ui.dashboard.WeatherUi
 
-private val CompassColor = Color(0xFFFFB300)
-private val SpeedAccent = Color(0xFF4DD0E1)
-private val RailBackground = Color(0xFF0A0C10)
-private val CardDarkBackground = Color(0xFF101319)
+private val RailBackground = Color(0xFF080A0E)
+private val CardDarkBackground = Color(0xFF13171F)
+private val CardBorderColor = Color.White.copy(alpha = 0.11f)
 private val PillPrimaryTint = Color(0xFFC6D6FF)
-private val PillDarkTint = Color(0xFF232730)
+private val PillDarkTint = Color(0xFF202632)
 
 private const val SPEED_KMH_HIGHLIGHT = 90f
 
 /**
- * Dock vertikal sisi kiri bergaya Android Auto Coolwalk:
- * Jam lokal di atas, shortcut aplikasi berbentuk lingkaran di tengah, serta Pengaturan & App Drawer di bawah.
+ * Dock vertikal sisi kiri sesuai desain preview Carside Coolwalk:
+ * Indikator hijau + label Carside & jam bold di atas, 4 shortcut bulat di tengah,
+ * serta ikon minimalis Pengaturan & App Drawer di bawah.
  */
 @Composable
 fun CoolwalkNavigationRail(
@@ -82,22 +83,21 @@ fun CoolwalkNavigationRail(
 ) {
     Surface(
         modifier = modifier
-            .width(68.dp)
+            .width(74.dp)
             .fillMaxHeight(),
         color = RailBackground,
-        shape = RoundedCornerShape(topEnd = 20.dp, bottomEnd = 20.dp),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(vertical = 14.dp, horizontal = 8.dp),
+                .padding(vertical = 18.dp, horizontal = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            // Bagian atas: status dot & jam
+            // Bagian atas: dot hijau + Carside + jam bold
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -110,25 +110,26 @@ fun CoolwalkNavigationRail(
                             .background(Color(0xFF4ADE80)),
                     )
                     Text(
-                        text = "GPS",
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White.copy(alpha = 0.65f),
+                        text = "Carside",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Color.White.copy(alpha = 0.70f),
+                        maxLines = 1,
                     )
                 }
                 Text(
                     text = clockText,
-                    fontSize = 17.sp,
+                    fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color.White,
                     maxLines = 1,
                 )
             }
 
-            // Bagian tengah: shortcut aplikasi berbentuk lingkaran (tekan lama untuk ganti)
+            // Bagian tengah: 4 shortcut aplikasi berbentuk lingkaran
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 repeat(4) { index ->
                     RailShortcutIcon(
@@ -139,38 +140,32 @@ fun CoolwalkNavigationRail(
                 }
             }
 
-            // Bagian bawah: Pengaturan & App Drawer (9-dot grid ala Coolwalk)
+            // Bagian bawah: ikon bersih Pengaturan & App Drawer (9-dot grid)
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Surface(
+                IconButton(
+                    onClick = onOpenSettings,
                     modifier = Modifier.size(42.dp),
-                    shape = CircleShape,
-                    color = Color.White.copy(alpha = 0.10f),
                 ) {
-                    IconButton(onClick = onOpenSettings) {
-                        Icon(
-                            imageVector = Icons.Default.Settings,
-                            contentDescription = "Pengaturan",
-                            tint = Color.White.copy(alpha = 0.9f),
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Default.Settings,
+                        contentDescription = "Pengaturan",
+                        tint = Color.White.copy(alpha = 0.85f),
+                        modifier = Modifier.size(24.dp),
+                    )
                 }
-                Surface(
+                IconButton(
+                    onClick = onOpenAppDrawer,
                     modifier = Modifier.size(44.dp),
-                    shape = CircleShape,
-                    color = Color.White.copy(alpha = 0.14f),
                 ) {
-                    IconButton(onClick = onOpenAppDrawer) {
-                        Icon(
-                            imageVector = Icons.Default.Apps,
-                            contentDescription = "Semua Aplikasi",
-                            tint = Color.White,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Default.Apps,
+                        contentDescription = "Semua Aplikasi",
+                        tint = Color.White.copy(alpha = 0.92f),
+                        modifier = Modifier.size(26.dp),
+                    )
                 }
             }
         }
@@ -195,7 +190,8 @@ private fun RailShortcutIcon(
 
     Surface(
         shape = CircleShape,
-        color = if (appIcon != null) Color.White.copy(alpha = 0.95f) else Color.White.copy(alpha = 0.10f),
+        color = if (appIcon != null) Color.White.copy(alpha = 0.96f) else Color.White.copy(alpha = 0.10f),
+        shadowElevation = 4.dp,
         modifier = Modifier
             .size(44.dp)
             .clip(CircleShape)
@@ -210,7 +206,7 @@ private fun RailShortcutIcon(
                     bitmap = appIcon,
                     contentDescription = null,
                     modifier = Modifier
-                        .size(34.dp)
+                        .size(36.dp)
                         .clip(CircleShape),
                     contentScale = ContentScale.Crop,
                 )
@@ -218,7 +214,7 @@ private fun RailShortcutIcon(
                 Icon(
                     imageVector = Icons.Default.Apps,
                     contentDescription = "Pilih aplikasi shortcut",
-                    tint = Color.White.copy(alpha = 0.5f),
+                    tint = Color.White.copy(alpha = 0.48f),
                     modifier = Modifier.size(20.dp),
                 )
             }
@@ -227,9 +223,10 @@ private fun RailShortcutIcon(
 }
 
 /**
- * Kartu kanan atas bergaya Android Auto Coolwalk:
- * - Jika ada notifikasi pesan masuk -> tampilkan kartu pesan (nama pengirim, pratinjau, badge jumlah, tombol buka & tutup).
- * - Jika tidak ada pesan -> tampilkan Info Berkendara (Kecepatan GPS, Cuaca, Kompas, serta tombol cepat Garage / Radio / Lirik).
+ * Kartu kanan atas sesuai preview Carside Coolwalk:
+ * - Jika ada notifikasi pesan masuk -> tampilkan kartu pesan.
+ * - Jika tidak ada pesan -> tampilkan GPS SPEED besar, cuaca dengan ikon di kanan,
+ *   divider halus, pill kompas, serta tombol berlabel Garage & Radio (+ Lirik jika ada).
  */
 @Composable
 fun CoolwalkTopRightCard(
@@ -248,10 +245,10 @@ fun CoolwalkTopRightCard(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        color = CardDarkBackground.copy(alpha = 0.94f),
-        shadowElevation = 10.dp,
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
+        shape = RoundedCornerShape(22.dp),
+        color = CardDarkBackground.copy(alpha = 0.91f),
+        shadowElevation = 12.dp,
+        border = BorderStroke(1.dp, CardBorderColor),
     ) {
         AnimatedContent(
             targetState = incomingMessage,
@@ -296,7 +293,7 @@ private fun IncomingMessageCardContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(14.dp),
+            .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(
@@ -426,47 +423,55 @@ private fun DrivingInfoCardContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // Baris atas: Kecepatan GPS + Cuaca (klik cuaca untuk detail)
+        // Baris atas: GPS SPEED besar di kiri + Cuaca & ikon besar di kanan
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            // Kecepatan
-            Row(
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = if (kmh != null) "${kmh.toInt()}" else "0",
-                    fontSize = 30.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = speedColor,
-                    lineHeight = 30.sp,
+                    text = "GPS SPEED",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.8.sp,
+                    color = Color.White.copy(alpha = 0.55f),
                 )
-                Text(
-                    text = "km/h",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = if (overLimit) Color(0xFFFF8A80) else SpeedAccent,
-                    modifier = Modifier.padding(bottom = 4.dp),
-                )
+                Row(
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Text(
+                        text = if (kmh != null) "${kmh.toInt()}" else "0",
+                        fontSize = 38.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = speedColor,
+                        lineHeight = 38.sp,
+                    )
+                    Text(
+                        text = "km/h",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = if (overLimit) Color(0xFFFF8A80) else Color.White.copy(alpha = 0.72f),
+                        modifier = Modifier.padding(bottom = 5.dp),
+                    )
+                }
             }
 
-            // Cuaca
+            // Cuaca (klik untuk detail)
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(14.dp))
                     .clickable(onClick = onWeatherClick)
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 val (emoji, tempText, descText) = when (weather) {
-                    WeatherUi.Idle -> Triple("🌤️", "—", "Cuaca")
+                    WeatherUi.Idle -> Triple("☀️", "—", "Cuaca")
                     WeatherUi.Loading -> Triple("⏳", "…", "Memuat")
                     is WeatherUi.Ready -> Triple(
                         weatherEmoji(weather.summary.weatherCode),
@@ -475,11 +480,10 @@ private fun DrivingInfoCardContent(
                     )
                     is WeatherUi.Error -> Triple("☁️", "—", "Offline")
                 }
-                Text(text = emoji, fontSize = 22.sp)
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
                         text = tempText,
-                        style = MaterialTheme.typography.titleMedium,
+                        fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
                     )
@@ -491,21 +495,25 @@ private fun DrivingInfoCardContent(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                Text(text = emoji, fontSize = 28.sp)
             }
         }
 
-        // Baris bawah: Pill kompas + tombol cepat Garage / Radio / Lirik
+        HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+
+        // Baris bawah: Pill kompas di kiri + ikon berlabel Garage & Radio (+ Lirik) di kanan
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Surface(
                 modifier = Modifier
                     .weight(1f)
-                    .height(38.dp),
+                    .height(36.dp),
                 shape = RoundedCornerShape(50),
                 color = PillDarkTint,
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.07f)),
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 12.dp),
@@ -515,76 +523,87 @@ private fun DrivingInfoCardContent(
                     Icon(
                         imageVector = Icons.Outlined.Explore,
                         contentDescription = null,
-                        tint = CompassColor,
-                        modifier = Modifier.size(18.dp),
+                        tint = Color.White.copy(alpha = 0.78f),
+                        modifier = Modifier.size(16.dp),
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
                         text = "${compass.cardinal} • ${compass.degrees.toInt()}°",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
                         color = Color.White,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
 
-            if (hasLyrics) {
-                Surface(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .clickable(onClick = onOpenLyricsFullscreen),
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Default.MusicNote,
-                            contentDescription = "Lirik lagu",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
-            }
+            Spacer(Modifier.width(10.dp))
 
-            Surface(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onOpenGarage),
-                shape = CircleShape,
-                color = PillDarkTint,
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Default.LocalGasStation,
-                        contentDescription = "Garage",
-                        tint = Color.White.copy(alpha = 0.9f),
-                        modifier = Modifier.size(18.dp),
+                if (hasLyrics) {
+                    MiniLabeledAction(
+                        icon = Icons.Default.MusicNote,
+                        label = "Lirik",
+                        tint = Color(0xFF2CE8FF),
+                        onClick = onOpenLyricsFullscreen,
                     )
                 }
-            }
-
-            Surface(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onOpenInternetRadio),
-                shape = CircleShape,
-                color = PillDarkTint,
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Default.Podcasts,
-                        contentDescription = "Radio Internet",
-                        tint = Color.White.copy(alpha = 0.9f),
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
+                MiniLabeledAction(
+                    icon = Icons.Default.LocalGasStation,
+                    label = "Garage",
+                    tint = Color.White.copy(alpha = 0.85f),
+                    onClick = onOpenGarage,
+                )
+                MiniLabeledAction(
+                    icon = Icons.Default.Podcasts,
+                    label = "Radio",
+                    tint = Color.White.copy(alpha = 0.85f),
+                    onClick = onOpenInternetRadio,
+                )
             }
         }
+    }
+}
+
+@Composable
+private fun MiniLabeledAction(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    tint: Color,
+    onClick: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(30.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.08f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = tint,
+                modifier = Modifier.size(16.dp),
+            )
+        }
+        Text(
+            text = label,
+            fontSize = 9.sp,
+            color = Color.White.copy(alpha = 0.65f),
+            maxLines = 1,
+        )
     }
 }
 

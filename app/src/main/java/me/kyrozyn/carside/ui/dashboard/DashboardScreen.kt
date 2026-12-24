@@ -118,12 +118,12 @@ fun DashboardScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF06080C)),
+            .background(Color(0xFF080A0E)),
     ) {
         Row(
             modifier = Modifier.fillMaxSize(),
         ) {
-            // ── DOCK VERTIKAL KIRI (Android Auto Coolwalk Rail) ────────────
+            // ── DOCK VERTIKAL KIRI (Carside Coolwalk Rail) ────────────────
             CoolwalkNavigationRail(
                 clockText = uiState.clockText,
                 shortcuts = uiState.shortcutPackages,
@@ -141,8 +141,8 @@ fun DashboardScreen(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .padding(start = 8.dp, top = 8.dp, end = 8.dp, bottom = 8.dp)
-                    .clip(RoundedCornerShape(24.dp))
+                    .padding(start = 4.dp, top = 12.dp, end = 12.dp, bottom = 12.dp)
+                    .clip(RoundedCornerShape(22.dp))
                     .background(MaterialTheme.colorScheme.surface),
             ) {
                 var showMapOverride by remember { mutableStateOf(false) }
@@ -191,11 +191,11 @@ fun DashboardScreen(
                 // ── KOLOM KARTU MENGAMBANG KANAN (Info/Pesan + Media Player) ──
                 Column(
                     modifier = Modifier
-                        .align(Alignment.CenterEnd)
+                        .align(Alignment.BottomEnd)
                         .fillMaxHeight()
-                        .width(296.dp)
-                        .padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                        .width(326.dp)
+                        .padding(top = 68.dp, end = 16.dp, bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     CoolwalkTopRightCard(
                         incomingMessage = uiState.incomingMessage,
