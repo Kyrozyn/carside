@@ -764,41 +764,80 @@ fun AutoMapPane(
             }
         }
 
-        // ── BARIS KONTROL PETA HORIZONTAL DI BAWAH SEARCH BAR (sesuai preview) ──
-        Row(
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(start = 16.dp, top = if (isNavigating) 14.dp else 68.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            FloatingControlIconButton(
-                icon = Icons.Default.Settings,
-                contentDescription = "Pengaturan",
-                isActive = false,
-                onClick = onOpenSettings,
-            )
-            FloatingControlIconButton(
-                icon = Icons.Default.Traffic,
-                contentDescription = "Lalu Lintas",
-                isActive = isTrafficEnabled,
-                onClick = { isTrafficEnabled = !isTrafficEnabled },
-            )
-            FloatingControlIconButton(
-                icon = Icons.Default.MyLocation,
-                contentDescription = "Lokasi Saya",
-                isActive = !isCameraFollowingUser,
-                onClick = {
-                    isCameraFollowingUser = true
-                    recenterTrigger = System.currentTimeMillis()
-                },
-            )
-            FloatingControlIconButton(
-                icon = Icons.Default.Layers,
-                contentDescription = "Tipe Peta",
-                isActive = isSatellite,
-                onClick = { isSatellite = !isSatellite },
-            )
+        // ── KONTROL PETA: Vertikal di tepi kiri saat navigasi (anti-ketutup kartu hijau),
+        //    Horizontal di bawah search bar saat standby ──
+        if (isNavigating) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(start = 12.dp, top = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                FloatingControlIconButton(
+                    icon = Icons.Default.Settings,
+                    contentDescription = "Pengaturan",
+                    isActive = false,
+                    onClick = onOpenSettings,
+                )
+                FloatingControlIconButton(
+                    icon = Icons.Default.Traffic,
+                    contentDescription = "Lalu Lintas",
+                    isActive = isTrafficEnabled,
+                    onClick = { isTrafficEnabled = !isTrafficEnabled },
+                )
+                FloatingControlIconButton(
+                    icon = Icons.Default.MyLocation,
+                    contentDescription = "Lokasi Saya",
+                    isActive = !isCameraFollowingUser,
+                    onClick = {
+                        isCameraFollowingUser = true
+                        recenterTrigger = System.currentTimeMillis()
+                    },
+                )
+                FloatingControlIconButton(
+                    icon = Icons.Default.Layers,
+                    contentDescription = "Tipe Peta",
+                    isActive = isSatellite,
+                    onClick = { isSatellite = !isSatellite },
+                )
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(start = 12.dp, top = 62.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                FloatingControlIconButton(
+                    icon = Icons.Default.Settings,
+                    contentDescription = "Pengaturan",
+                    isActive = false,
+                    onClick = onOpenSettings,
+                )
+                FloatingControlIconButton(
+                    icon = Icons.Default.Traffic,
+                    contentDescription = "Lalu Lintas",
+                    isActive = isTrafficEnabled,
+                    onClick = { isTrafficEnabled = !isTrafficEnabled },
+                )
+                FloatingControlIconButton(
+                    icon = Icons.Default.MyLocation,
+                    contentDescription = "Lokasi Saya",
+                    isActive = !isCameraFollowingUser,
+                    onClick = {
+                        isCameraFollowingUser = true
+                        recenterTrigger = System.currentTimeMillis()
+                    },
+                )
+                FloatingControlIconButton(
+                    icon = Icons.Default.Layers,
+                    contentDescription = "Tipe Peta",
+                    isActive = isSatellite,
+                    onClick = { isSatellite = !isSatellite },
+                )
+            }
         }
 
         // ── PILL ZOOM + / - (Pojok Kiri Bawah sesuai preview) ──
@@ -1240,43 +1279,7 @@ fun AutoMapPane(
                             }
                         }
 
-                        if (steps.size > 1) {
-                            Surface(
-                                modifier = Modifier.size(38.dp),
-                                shape = CircleShape,
-                                color = Color.White.copy(alpha = if (currentStepIndex > 0) 0.12f else 0.05f),
-                            ) {
-                                IconButton(
-                                    onClick = { autoNavigationManager?.previousStep() },
-                                    enabled = currentStepIndex > 0,
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                        contentDescription = "Langkah Sebelumnya",
-                                        tint = Color.White.copy(alpha = if (currentStepIndex > 0) 0.95f else 0.3f),
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                }
-                            }
-                            Surface(
-                                modifier = Modifier.size(38.dp),
-                                shape = CircleShape,
-                                color = Color.White.copy(alpha = if (currentStepIndex < steps.size - 1) 0.12f else 0.05f),
-                            ) {
-                                IconButton(
-                                    onClick = { autoNavigationManager?.nextStep() },
-                                    enabled = currentStepIndex < steps.size - 1,
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                        contentDescription = "Langkah Berikutnya",
-                                        tint = Color.White.copy(alpha = if (currentStepIndex < steps.size - 1) 0.95f else 0.3f),
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                }
-                            }
-                        }
-
+                        // Tombol pusatkan lokasi
                         Surface(
                             modifier = Modifier.size(38.dp),
                             shape = CircleShape,
@@ -1291,10 +1294,23 @@ fun AutoMapPane(
                                 Icon(
                                     imageVector = Icons.Default.MyLocation,
                                     contentDescription = "Pusatkan Lokasi",
-                                    tint = Color(0xFF18E0FF),
+                                    tint = Color(0xFF2CE8FF),
                                     modifier = Modifier.size(18.dp),
                                 )
                             }
+                        }
+
+                        // Nama tujuan ringkas
+                        val destName = selectedPlace?.name ?: route.endAddress
+                        if (destName.isNotBlank()) {
+                            Text(
+                                text = destName,
+                                fontSize = 12.sp,
+                                color = Color.White.copy(alpha = 0.72f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
                         }
                     }
                 }
@@ -2515,6 +2531,7 @@ private fun computeRouteProgress(
     val uLat = userLocation.latitude
     val uLng = userLocation.longitude
     val startSearchIdx = passedPointIndex.coerceIn(0, points.lastIndex - 1)
+    val localEndIdx = (startSearchIdx + 20).coerceAtMost(points.lastIndex - 1)
     val windowEndIdx = (startSearchIdx + 120).coerceAtMost(points.lastIndex - 1)
 
     var bestIdx = startSearchIdx
@@ -2545,7 +2562,11 @@ private fun computeRouteProgress(
         }
     }
 
-    searchRange(startSearchIdx..windowEndIdx)
+    // Cari dulu pada jendela pendek di depan kendaraan agar tidak melompat ke jalur balik pada U-turn rapat
+    searchRange(startSearchIdx..localEndIdx)
+    if (bestDist > 35.0 && localEndIdx < windowEndIdx) {
+        searchRange((localEndIdx + 1)..windowEndIdx)
+    }
     if (bestDist > 60.0 && windowEndIdx < points.lastIndex - 1) {
         searchRange((windowEndIdx + 1) until points.lastIndex)
     }
