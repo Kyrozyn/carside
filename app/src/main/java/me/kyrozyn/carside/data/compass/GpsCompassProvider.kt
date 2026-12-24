@@ -14,20 +14,42 @@ import me.kyrozyn.carside.domain.repository.LocationProvider
 class GpsCompassProvider(private val locationProvider: LocationProvider) : CompassProvider {
 
     private var lastKnownDegrees: Float = 0f
+    private var hasInitialBearing: Boolean = false
 
     override val heading: Flow<CompassHeading> = locationProvider.locationUpdates
         .map { loc ->
             val bearing = loc?.bearingDegrees
-            if (bearing != null) {
-                lastKnownDegrees = normalize(bearing)
+            val speed = loc?.speedMps
+            val isFastEnough = speed == null || speed >= MIN_SPEED_MPS
+            if (bearing != null && isFastEnough) {
+                val target = normalize(bearing)
+                if (!hasInitialBearing) {
+                    lastKnownDegrees = target
+                    hasInitialBearing = true
+                } else {
+                    val delta = shortestAngleDelta(lastKnownDegrees, target)
+                    if (kotlin.math.abs(delta) >= DEADBAND_DEGREES) {
+                        lastKnownDegrees = normalize(lastKnownDegrees + delta * SMOOTHING_ALPHA)
+                    }
+                }
             }
             val deg = lastKnownDegrees
             CompassHeading(degrees = deg, cardinal = toCardinal(deg))
         }
 
+    private fun shortestAngleDelta(from: Float, to: Float): Float {
+        return ((to - from + 540f) % 360f) - 180f
+    }
+
     private fun normalize(deg: Float): Float {
         val mod = deg % 360f
         return if (mod < 0f) mod + 360f else mod
+    }
+
+    companion object {
+        private const val MIN_SPEED_MPS = 1.8f
+        private const val DEADBAND_DEGREES = 3.0f
+        private const val SMOOTHING_ALPHA = 0.25f
     }
 
     private fun toCardinal(deg: Float): String {

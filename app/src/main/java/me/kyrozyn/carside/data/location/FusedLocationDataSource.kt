@@ -46,29 +46,49 @@ class FusedLocationDataSource(context: Context) : LocationProvider {
         callbackFlow {
             var prevLocation: Location? = null
             var prevTimeMs: Long = 0L
+            var lastHighAccuracyTimeMs: Long = 0L
             var currentLocationCts: CancellationTokenSource? = null
 
-            fun emitLocation(loc: Location) {
+            fun emitLocation(loc: Location, isNetworkProvider: Boolean = false) {
                 val nowMs = System.currentTimeMillis()
+                val isHighAccuracySource = !isNetworkProvider &&
+                    loc.provider != LocationManager.NETWORK_PROVIDER &&
+                    (!loc.hasAccuracy() || loc.accuracy <= 35f)
+
+                // Abaikan update NETWORK_PROVIDER jika GPS/Fused baru saja memberi fix (< 12 detik),
+                // agar posisi tidak bolak-balik dan memicu lonjakan bearing 180°.
+                if (isNetworkProvider && lastHighAccuracyTimeMs > 0L && (nowMs - lastHighAccuracyTimeMs) < 12_000L) {
+                    return
+                }
+                if (isHighAccuracySource) {
+                    lastHighAccuracyTimeMs = nowMs
+                }
+
                 val prev = prevLocation
                 val dist = if (prev != null) prev.distanceTo(loc) else 0f
                 val dtSec = if (prevTimeMs > 0L) ((nowMs - prevTimeMs) / 1000f).coerceAtLeast(0.1f) else 0f
 
-                val computedBearing = when {
-                    loc.hasBearing() && loc.bearing != 0f -> (loc.bearing + 360f) % 360f
-                    prev != null && dist >= 1.5f -> (prev.bearingTo(loc) + 360f) % 360f
-                    loc.hasBearing() -> (loc.bearing + 360f) % 360f
-                    else -> null
-                }
-
                 val computedSpeed = when {
                     loc.hasSpeed() && loc.speed > 0f -> loc.speed
-                    prev != null && dtSec in 0.2f..15f && dist >= 1.0f -> (dist / dtSec)
+                    !isNetworkProvider && prev != null && dtSec in 0.4f..15f && dist >= 4.0f -> (dist / dtSec)
                     loc.hasSpeed() -> loc.speed
                     else -> null
                 }
 
-                if (prev == null || dist >= 0.5f) {
+                val isMoving = (computedSpeed != null && computedSpeed >= 1.5f) ||
+                    (!isNetworkProvider && prev != null && dtSec in 0.4f..15f && dist >= 8.0f && (dist / dtSec) >= 1.5f)
+
+                // Hanya hitung/terima bearing dari sumber GPS/Fused saat kendaraan benar-benar bergerak,
+                // bukan dari GPS drift saat diam atau lompatan NETWORK_PROVIDER.
+                val computedBearing = when {
+                    isNetworkProvider -> null
+                    !isMoving -> null
+                    loc.hasBearing() && loc.bearing != 0f -> (loc.bearing + 360f) % 360f
+                    prev != null && dist >= 8.0f -> (prev.bearingTo(loc) + 360f) % 360f
+                    else -> null
+                }
+
+                if (!isNetworkProvider && (prev == null || dist >= 3.0f)) {
                     prevLocation = Location(loc)
                     prevTimeMs = nowMs
                 }
@@ -108,7 +128,9 @@ class FusedLocationDataSource(context: Context) : LocationProvider {
                     val bestLast = providers.mapNotNull { p ->
                         runCatching { locationManager?.getLastKnownLocation(p) }.getOrNull()
                     }.maxByOrNull { it.time }
-                    if (bestLast != null) emitLocation(bestLast)
+                    if (bestLast != null) {
+                        emitLocation(bestLast, isNetworkProvider = bestLast.provider == LocationManager.NETWORK_PROVIDER)
+                    }
                 }
             }
 
@@ -120,12 +142,16 @@ class FusedLocationDataSource(context: Context) : LocationProvider {
             val callback = object : LocationCallback() {
                 override fun onLocationResult(result: LocationResult) {
                     val loc = result.lastLocation ?: return
-                    emitLocation(loc)
+                    emitLocation(loc, isNetworkProvider = loc.provider == LocationManager.NETWORK_PROVIDER)
                 }
             }
 
             val gpsListener = LocationListener { loc ->
-                emitLocation(loc)
+                emitLocation(loc, isNetworkProvider = false)
+            }
+
+            val networkListener = LocationListener { loc ->
+                emitLocation(loc, isNetworkProvider = true)
             }
 
             fun registerListeners() {
@@ -135,11 +161,12 @@ class FusedLocationDataSource(context: Context) : LocationProvider {
                 }
                 runCatching {
                     locationManager?.removeUpdates(gpsListener)
+                    locationManager?.removeUpdates(networkListener)
                     if (locationManager?.allProviders?.contains(LocationManager.GPS_PROVIDER) == true) {
                         locationManager.requestLocationUpdates(
                             LocationManager.GPS_PROVIDER,
-                            500L,
-                            0f,
+                            1_000L,
+                            2f,
                             gpsListener,
                             Looper.getMainLooper(),
                         )
@@ -147,9 +174,9 @@ class FusedLocationDataSource(context: Context) : LocationProvider {
                     if (locationManager?.allProviders?.contains(LocationManager.NETWORK_PROVIDER) == true) {
                         locationManager.requestLocationUpdates(
                             LocationManager.NETWORK_PROVIDER,
-                            1_000L,
-                            0f,
-                            gpsListener,
+                            5_000L,
+                            10f,
+                            networkListener,
                             Looper.getMainLooper(),
                         )
                     }
@@ -187,6 +214,7 @@ class FusedLocationDataSource(context: Context) : LocationProvider {
                 runCatching { appContext.unregisterReceiver(wakeReceiver) }
                 runCatching { client.removeLocationUpdates(callback) }
                 runCatching { locationManager?.removeUpdates(gpsListener) }
+                runCatching { locationManager?.removeUpdates(networkListener) }
             }
         }
     }.distinctUntilChanged { old, new ->

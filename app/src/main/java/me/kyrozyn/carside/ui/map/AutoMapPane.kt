@@ -1408,6 +1408,9 @@ private fun MapLibreEngine(
         AppLogger.i("MapLibre", "Re-center ke lokasi pengguna: (${loc.latitude}, ${loc.longitude})")
     }
 
+    var lastCameraBearing by remember { mutableStateOf(0f) }
+    var lastCameraLatLng by remember { mutableStateOf<GmsLatLng?>(null) }
+
     // Kamera mengikuti lokasi & rute (hanya saat isCameraFollowingUser aktif)
     LaunchedEffect(mapRef, isStyleLoaded, userLocation, isNavigating, activeRoute, currentStepIndex, bearing, effectiveBearing, isCameraFollowingUser) {
         val map = mapRef ?: return@LaunchedEffect
@@ -1417,12 +1420,22 @@ private fun MapLibreEngine(
         if (!isNavigating && activeRoute == null) {
             val loc = userLocation
             if (loc != null) {
+                val movedMeters = lastCameraLatLng?.let {
+                    distanceMetersBetween(it.latitude, it.longitude, loc.latitude, loc.longitude)
+                } ?: Double.MAX_VALUE
+                val angleDiff = kotlin.math.abs(((bearing - lastCameraBearing + 540f) % 360f) - 180f)
+                if (movedMeters < 3.0 && angleDiff < 6.0f) return@LaunchedEffect
+
+                val targetBearing = if (angleDiff >= 6.0f) bearing else lastCameraBearing
+                lastCameraBearing = targetBearing
+                lastCameraLatLng = GmsLatLng(loc.latitude, loc.longitude)
+
                 val currentZoom = map.cameraPosition.zoom.coerceIn(10.0, 18.5)
                 val cameraPosition = MlCameraPosition.Builder()
                     .target(MlLatLng(loc.latitude, loc.longitude))
                     .zoom(currentZoom)
-                    .bearing(bearing.toDouble())
-                    .tilt(if (bearing > 0f) 25.0 else 0.0)
+                    .bearing(targetBearing.toDouble())
+                    .tilt(if (targetBearing > 0f) 25.0 else 0.0)
                     .build()
                 map.animateCamera(MlCameraUpdateFactory.newCameraPosition(cameraPosition), 800)
                 onCameraCenterChanged(GmsLatLng(loc.latitude, loc.longitude))
@@ -1778,6 +1791,9 @@ private fun GoogleMapsOfficialEngine(
         }
     }
 
+    var lastCameraBearing by remember { mutableStateOf(0f) }
+    var lastCameraLatLng by remember { mutableStateOf<GmsLatLng?>(null) }
+
     // Kamera & penanda lokasi mengikuti lokasi & rute pada Google Maps SDK
     LaunchedEffect(googleMap, userLocation, isNavigating, activeRoute, currentStepIndex, bearing, effectiveBearing, isCameraFollowingUser, resumeEpoch) {
         val map = googleMap ?: return@LaunchedEffect
@@ -1800,16 +1816,25 @@ private fun GoogleMapsOfficialEngine(
             if (!isNavigating && activeRoute == null) {
                 val loc = userLocation
                 if (loc != null) {
-                    val latLng = GmsLatLng(loc.latitude, loc.longitude)
-                    val currentZoom = map.cameraPosition.zoom.coerceIn(10f, 18.5f)
-                    val cameraPosition = GmsCameraPosition.Builder()
-                        .target(latLng)
-                        .zoom(currentZoom)
-                        .bearing(bearing)
-                        .tilt(if (bearing > 0f) 25f else 0f)
-                        .build()
-                    map.animateCamera(GmsCameraUpdateFactory.newCameraPosition(cameraPosition), 800, null)
-                    onCameraCenterChanged(latLng)
+                    val movedMeters = lastCameraLatLng?.let {
+                        distanceMetersBetween(it.latitude, it.longitude, loc.latitude, loc.longitude)
+                    } ?: Double.MAX_VALUE
+                    val angleDiff = kotlin.math.abs(((bearing - lastCameraBearing + 540f) % 360f) - 180f)
+                    if (movedMeters >= 3.0 || angleDiff >= 6.0f) {
+                        val targetBearing = if (angleDiff >= 6.0f) bearing else lastCameraBearing
+                        lastCameraBearing = targetBearing
+                        val latLng = GmsLatLng(loc.latitude, loc.longitude)
+                        lastCameraLatLng = latLng
+                        val currentZoom = map.cameraPosition.zoom.coerceIn(10f, 18.5f)
+                        val cameraPosition = GmsCameraPosition.Builder()
+                            .target(latLng)
+                            .zoom(currentZoom)
+                            .bearing(targetBearing)
+                            .tilt(if (targetBearing > 0f) 25f else 0f)
+                            .build()
+                        map.animateCamera(GmsCameraUpdateFactory.newCameraPosition(cameraPosition), 800, null)
+                        onCameraCenterChanged(latLng)
+                    }
                 }
             } else if (isNavigating && activeRoute != null && navTarget != null) {
                 val cameraPosition = GmsCameraPosition.Builder()
