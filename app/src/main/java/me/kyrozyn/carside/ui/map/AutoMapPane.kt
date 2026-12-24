@@ -50,11 +50,20 @@ import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.RoundaboutLeft
+import androidx.compose.material.icons.filled.RoundaboutRight
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Straight
 import androidx.compose.material.icons.filled.Traffic
 import androidx.compose.material.icons.filled.TurnLeft
 import androidx.compose.material.icons.filled.TurnRight
+import androidx.compose.material.icons.filled.TurnSharpLeft
+import androidx.compose.material.icons.filled.TurnSharpRight
+import androidx.compose.material.icons.filled.TurnSlightLeft
+import androidx.compose.material.icons.filled.TurnSlightRight
+import androidx.compose.material.icons.filled.UTurnLeft
+import androidx.compose.material.icons.filled.UTurnRight
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -1245,7 +1254,14 @@ fun AutoMapPane(
             }
 
             // 2. KARTU STATUS PERJALANAN / ETA CARD (Pojok Kiri Bawah ala Android Auto Coolwalk)
-            val etaTimeText = remember(dynamicDurationSeconds, userLocation) {
+            var etaMinuteTick by remember { mutableStateOf(0L) }
+            LaunchedEffect(isNavigating) {
+                while (isNavigating) {
+                    kotlinx.coroutines.delay(30_000L)
+                    etaMinuteTick++
+                }
+            }
+            val etaTimeText = remember(dynamicDurationSeconds, userLocation, etaMinuteTick) {
                 try {
                     LocalTime.now()
                         .plusSeconds(dynamicDurationSeconds)
@@ -1575,6 +1591,7 @@ private fun MapLibreEngine(
                     PropertyFactory.iconImage(ICON_NAV_ARROW),
                     PropertyFactory.iconRotate(effectiveBearing),
                     PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
+                    PropertyFactory.iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_MAP),
                 )
             } else {
                 vehicleCircleLayer?.setProperties(
@@ -1583,7 +1600,9 @@ private fun MapLibreEngine(
                 )
                 vehicleLayer?.setProperties(
                     PropertyFactory.iconImage(ICON_LOCATION_DOT),
+                    PropertyFactory.iconRotate(0f),
                     PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_VIEWPORT),
+                    PropertyFactory.iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_VIEWPORT),
                 )
             }
         } else {
@@ -1848,15 +1867,20 @@ private fun GoogleMapsOfficialEngine(
         }
     }
 
-    // Tangani status izin lokasi secara reaktif + rebind MyLocation layer setelah headunit bangun dari sleep
-    LaunchedEffect(googleMap, hasLocationPermission, resumeEpoch) {
+    // Tangani status izin lokasi secara reaktif + rebind MyLocation layer setelah headunit bangun dari sleep.
+    // Saat navigasi aktif, matikan titik biru bawaan GMS agar tidak muncul ganda di samping panah snap-to-road.
+    LaunchedEffect(googleMap, hasLocationPermission, isNavigating, resumeEpoch) {
         val map = googleMap ?: return@LaunchedEffect
         if (hasLocationPermission) {
             runCatching {
-                if (resumeEpoch > 0L) {
+                if (isNavigating) {
                     map.isMyLocationEnabled = false
+                } else {
+                    if (resumeEpoch > 0L) {
+                        map.isMyLocationEnabled = false
+                    }
+                    map.isMyLocationEnabled = true
                 }
-                map.isMyLocationEnabled = true
             }
         }
     }
@@ -1968,8 +1992,8 @@ private fun GoogleMapsOfficialEngine(
         }
     }
 
-    // Polylines & Destination Marker pada Google Maps SDK
-    LaunchedEffect(googleMap, availableRoutes, selectedRouteIndex, isNavigating, selectedPlace) {
+    // Polylines & Destination Marker pada Google Maps SDK (ikut dipulihkan saat resumeEpoch berubah)
+    LaunchedEffect(googleMap, availableRoutes, selectedRouteIndex, isNavigating, selectedPlace, resumeEpoch) {
         val map = googleMap ?: return@LaunchedEffect
         routePolylines.forEach { it.remove() }
         routePolylines = emptyList()
@@ -2382,11 +2406,17 @@ private fun ManeuverIcon(maneuver: String?, instruction: String? = null, modifie
     val m = maneuver?.lowercase() ?: ""
     val inst = instruction?.lowercase() ?: ""
     val icon = when {
-        m.contains("left") || m.contains("u-turn") -> Icons.Default.TurnLeft
-        m.contains("right") -> Icons.Default.TurnRight
-        inst.contains("putar balik") || inst.contains("belok kiri") || inst.contains("ambil kiri") || inst.contains("ke kiri") -> Icons.Default.TurnLeft
-        inst.contains("belok kanan") || inst.contains("ambil kanan") || inst.contains("ke kanan") -> Icons.Default.TurnRight
-        else -> Icons.AutoMirrored.Filled.ArrowForward
+        m.contains("uturn-right") -> Icons.Default.UTurnRight
+        m.contains("uturn") || m.contains("u-turn") || inst.contains("putar balik") -> Icons.Default.UTurnLeft
+        m.contains("roundabout-right") -> Icons.Default.RoundaboutRight
+        m.contains("roundabout") || inst.contains("bundaran") -> Icons.Default.RoundaboutLeft
+        m.contains("sharp-left") || inst.contains("tajam ke kiri") -> Icons.Default.TurnSharpLeft
+        m.contains("sharp-right") || inst.contains("tajam ke kanan") -> Icons.Default.TurnSharpRight
+        m.contains("slight-left") || m.contains("keep-left") || m.contains("fork-left") || m.contains("ramp-left") -> Icons.Default.TurnSlightLeft
+        m.contains("slight-right") || m.contains("keep-right") || m.contains("fork-right") || m.contains("ramp-right") -> Icons.Default.TurnSlightRight
+        m.contains("left") || inst.contains("belok kiri") || inst.contains("ambil kiri") || inst.contains("ke kiri") -> Icons.Default.TurnLeft
+        m.contains("right") || inst.contains("belok kanan") || inst.contains("ambil kanan") || inst.contains("ke kanan") -> Icons.Default.TurnRight
+        else -> Icons.Default.Straight
     }
     Icon(
         imageVector = icon,
