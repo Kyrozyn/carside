@@ -142,10 +142,10 @@ fun MediaPlayerPanel(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
-                // Banner izin akses notifikasi jika belum aktif
+                // Banner izin akses notifikasi jika belum aktif (kompak agar tidak memotong kontrol bawah)
                 AnimatedVisibility(
                     visible = !notificationListenerEnabled,
                     enter = fadeIn(tween(300)) + scaleIn(tween(300), initialScale = 0.95f),
@@ -154,33 +154,37 @@ fun MediaPlayerPanel(
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(bottom = 8.dp)
                             .clickable { onOpenNotificationAccessSettings() },
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.94f),
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.92f),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Text(
-                                text = "Aktifkan akses notifikasi agar media terbaca",
-                                style = MaterialTheme.typography.labelMedium,
+                                text = "Aktifkan akses notifikasi",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.onErrorContainer,
                                 modifier = Modifier.weight(1f),
-                                maxLines = 2,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
-                            Spacer(Modifier.width(8.dp))
-                            Button(
-                                onClick = onOpenNotificationAccessSettings,
+                            Spacer(Modifier.width(6.dp))
+                            Surface(
                                 shape = RoundedCornerShape(50),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.error,
-                                    contentColor = MaterialTheme.colorScheme.onError,
-                                ),
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.clickable { onOpenNotificationAccessSettings() },
                             ) {
-                                Text("Aktifkan", fontSize = 11.sp)
+                                Text(
+                                    text = "Aktifkan",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onError,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                )
                             }
                         }
                     }
@@ -190,24 +194,24 @@ fun MediaPlayerPanel(
                 if (state.hasActiveSession) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(
                             modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 AppSourceIcon(
                                     packageName = state.sourcePackageName,
-                                    modifier = Modifier.size(20.dp),
+                                    modifier = Modifier.size(18.dp),
                                 )
                                 Text(
                                     text = state.sourceLabel,
-                                    fontSize = 12.sp,
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = Color.White.copy(alpha = 0.78f),
                                     maxLines = 1,
@@ -215,21 +219,20 @@ fun MediaPlayerPanel(
                                 )
                             }
 
-                            Spacer(Modifier.height(6.dp))
+                            Spacer(Modifier.height(2.dp))
 
                             Text(
                                 text = state.track.title,
-                                fontSize = 19.sp,
+                                fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White,
-                                maxLines = 2,
+                                maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                lineHeight = 23.sp,
                             )
                             if (state.track.artist.isNotBlank()) {
                                 Text(
                                     text = state.track.artist,
-                                    fontSize = 13.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Normal,
                                     color = Color.White.copy(alpha = 0.68f),
                                     maxLines = 1,
@@ -240,31 +243,31 @@ fun MediaPlayerPanel(
 
                         AlbumArtThumbnail(
                             albumArtUri = state.track.albumArtUri,
-                            modifier = Modifier.size(86.dp),
+                            modifier = Modifier.size(66.dp),
                         )
                     }
                 } else {
-                    // Tampilan standby saat belum ada sesi media aktif
+                    // Tampilan standby saat belum ada sesi media aktif (kompak & anti-terpotong)
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
+                            .clip(RoundedCornerShape(14.dp))
                             .clickable { onOpenBluetoothMusic() },
                         color = Color.White.copy(alpha = 0.08f),
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(14.dp),
                         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(14.dp),
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(RoundedCornerShape(14.dp))
+                                    .size(34.dp)
+                                    .clip(RoundedCornerShape(10.dp))
                                     .background(accentColor.copy(alpha = 0.18f)),
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -272,21 +275,22 @@ fun MediaPlayerPanel(
                                     Icons.Default.BluetoothAudio,
                                     contentDescription = null,
                                     tint = accentColor,
-                                    modifier = Modifier.size(24.dp),
+                                    modifier = Modifier.size(19.dp),
                                 )
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "Musik Bluetooth",
-                                    fontSize = 16.sp,
+                                    fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White,
+                                    maxLines = 1,
                                 )
                                 Text(
-                                    text = "Ketuk untuk putar audio dari HP atau Spotify",
-                                    fontSize = 12.sp,
+                                    text = "Putar audio dari HP atau Spotify",
+                                    fontSize = 11.sp,
                                     color = Color.White.copy(alpha = 0.68f),
-                                    maxLines = 2,
+                                    maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
@@ -308,53 +312,53 @@ fun MediaPlayerPanel(
                     )
                 }
 
-                // Bagian bawah: Progress bar bergelombang + timestamp + baris kontrol pemutaran
+                // Bagian bawah: Progress bar bergelombang (saat ada media) + baris kontrol pemutaran
                 Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    val progress = if (state.durationMs > 0L) {
-                        (displayPosMs.toFloat() / state.durationMs).coerceIn(0f, 1f)
-                    } else if (state.isPlaying) {
-                        0.45f
-                    } else {
-                        0f
-                    }
+                    if (state.hasActiveSession) {
+                        val progress = if (state.durationMs > 0L) {
+                            (displayPosMs.toFloat() / state.durationMs).coerceIn(0f, 1f)
+                        } else if (state.isPlaying) {
+                            0.45f
+                        } else {
+                            0f
+                        }
 
-                    WavyMediaProgressBar(
-                        progress = progress,
-                        isPlaying = state.isPlaying,
-                        canSeek = state.canSeek && state.durationMs > 0L,
-                        accentColor = accentColor,
-                        onSeekFraction = { frac ->
-                            if (state.durationMs > 0L) {
-                                onSeekTo((frac * state.durationMs).toLong())
+                        WavyMediaProgressBar(
+                            progress = progress,
+                            isPlaying = state.isPlaying,
+                            canSeek = state.canSeek && state.durationMs > 0L,
+                            accentColor = accentColor,
+                            onSeekFraction = { frac ->
+                                if (state.durationMs > 0L) {
+                                    onSeekTo((frac * state.durationMs).toLong())
+                                }
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(18.dp),
+                        )
+
+                        if (state.durationMs > 0L) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = formatTrackTime(displayPosMs),
+                                    fontSize = 10.sp,
+                                    color = Color.White.copy(alpha = 0.62f),
+                                )
+                                Text(
+                                    text = formatTrackTime(state.durationMs),
+                                    fontSize = 10.sp,
+                                    color = Color.White.copy(alpha = 0.62f),
+                                )
                             }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(20.dp),
-                    )
-
-                    if (state.hasActiveSession && state.durationMs > 0L) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text(
-                                text = formatTrackTime(displayPosMs),
-                                fontSize = 11.sp,
-                                color = Color.White.copy(alpha = 0.62f),
-                            )
-                            Text(
-                                text = formatTrackTime(state.durationMs),
-                                fontSize = 11.sp,
-                                color = Color.White.copy(alpha = 0.62f),
-                            )
                         }
                     }
-
-                    Spacer(Modifier.height(2.dp))
 
                     // Baris kontrol: Pill Cyan Play/Pause di kiri, Prev & Next di tengah, Bluetooth & Settings di kanan
                     Row(

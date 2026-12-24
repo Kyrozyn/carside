@@ -141,7 +141,7 @@ fun DashboardScreen(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .padding(start = 4.dp, top = 12.dp, end = 12.dp, bottom = 12.dp)
+                    .padding(start = 4.dp, top = 8.dp, end = 8.dp, bottom = 8.dp)
                     .clip(RoundedCornerShape(22.dp))
                     .background(MaterialTheme.colorScheme.surface),
             ) {
@@ -191,11 +191,11 @@ fun DashboardScreen(
                 // ── KOLOM KARTU MENGAMBANG KANAN (Info/Pesan + Media Player) ──
                 Column(
                     modifier = Modifier
-                        .align(Alignment.BottomEnd)
+                        .align(Alignment.CenterEnd)
                         .fillMaxHeight()
-                        .width(326.dp)
-                        .padding(top = 68.dp, end = 16.dp, bottom = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                        .width(304.dp)
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     CoolwalkTopRightCard(
                         incomingMessage = uiState.incomingMessage,

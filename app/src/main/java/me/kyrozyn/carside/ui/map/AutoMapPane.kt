@@ -502,9 +502,9 @@ fun AutoMapPane(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .fillMaxWidth()
-                    .padding(start = 16.dp, top = 14.dp, end = 16.dp),
+                    .padding(start = 16.dp, top = 12.dp, end = 322.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Surface(
                     modifier = Modifier

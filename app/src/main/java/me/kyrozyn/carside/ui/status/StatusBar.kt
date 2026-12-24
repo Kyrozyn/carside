@@ -90,14 +90,14 @@ fun CoolwalkNavigationRail(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(vertical = 18.dp, horizontal = 8.dp),
+                .padding(vertical = 12.dp, horizontal = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             // Bagian atas: dot hijau + Carside + jam bold
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(3.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -119,7 +119,7 @@ fun CoolwalkNavigationRail(
                 }
                 Text(
                     text = clockText,
-                    fontSize = 20.sp,
+                    fontSize = 19.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color.White,
                     maxLines = 1,
@@ -129,7 +129,7 @@ fun CoolwalkNavigationRail(
             // Bagian tengah: 4 shortcut aplikasi berbentuk lingkaran
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 repeat(4) { index ->
                     RailShortcutIcon(
@@ -143,28 +143,28 @@ fun CoolwalkNavigationRail(
             // Bagian bawah: ikon bersih Pengaturan & App Drawer (9-dot grid)
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 IconButton(
                     onClick = onOpenSettings,
-                    modifier = Modifier.size(42.dp),
+                    modifier = Modifier.size(38.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Default.Settings,
                         contentDescription = "Pengaturan",
                         tint = Color.White.copy(alpha = 0.85f),
-                        modifier = Modifier.size(24.dp),
+                        modifier = Modifier.size(22.dp),
                     )
                 }
                 IconButton(
                     onClick = onOpenAppDrawer,
-                    modifier = Modifier.size(44.dp),
+                    modifier = Modifier.size(40.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Default.Apps,
                         contentDescription = "Semua Aplikasi",
                         tint = Color.White.copy(alpha = 0.92f),
-                        modifier = Modifier.size(26.dp),
+                        modifier = Modifier.size(24.dp),
                     )
                 }
             }
@@ -423,40 +423,40 @@ private fun DrivingInfoCardContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        // Baris atas: GPS SPEED besar di kiri + Cuaca & ikon besar di kanan
+        // Baris atas: GPS SPEED besar di kiri + Cuaca & ikon di kanan
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(
                     text = "GPS SPEED",
-                    fontSize = 10.sp,
+                    fontSize = 9.sp,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 0.8.sp,
                     color = Color.White.copy(alpha = 0.55f),
                 )
                 Row(
                     verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
                         text = if (kmh != null) "${kmh.toInt()}" else "0",
-                        fontSize = 38.sp,
+                        fontSize = 30.sp,
                         fontWeight = FontWeight.Bold,
                         color = speedColor,
-                        lineHeight = 38.sp,
+                        lineHeight = 30.sp,
                     )
                     Text(
                         text = "km/h",
-                        fontSize = 14.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
                         color = if (overLimit) Color(0xFFFF8A80) else Color.White.copy(alpha = 0.72f),
-                        modifier = Modifier.padding(bottom = 5.dp),
+                        modifier = Modifier.padding(bottom = 4.dp),
                     )
                 }
             }
@@ -464,11 +464,11 @@ private fun DrivingInfoCardContent(
             // Cuaca (klik untuk detail)
             Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(12.dp))
                     .clickable(onClick = onWeatherClick)
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 val (emoji, tempText, descText) = when (weather) {
                     WeatherUi.Idle -> Triple("☀️", "—", "Cuaca")
@@ -483,25 +483,25 @@ private fun DrivingInfoCardContent(
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
                         text = tempText,
-                        fontSize = 18.sp,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
                     )
                     Text(
                         text = descText,
-                        fontSize = 11.sp,
+                        fontSize = 10.sp,
                         color = Color.White.copy(alpha = 0.65f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Text(text = emoji, fontSize = 28.sp)
+                Text(text = emoji, fontSize = 24.sp)
             }
         }
 
         HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
 
-        // Baris bawah: Pill kompas di kiri + ikon berlabel Garage & Radio (+ Lirik) di kanan
+        // Baris bawah: Pill kompas di kiri + tombol Garage & Radio (+ Lirik) di kanan
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -510,13 +510,13 @@ private fun DrivingInfoCardContent(
             Surface(
                 modifier = Modifier
                     .weight(1f)
-                    .height(36.dp),
+                    .height(32.dp),
                 shape = RoundedCornerShape(50),
                 color = PillDarkTint,
                 border = BorderStroke(1.dp, Color.White.copy(alpha = 0.07f)),
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
                 ) {
@@ -524,12 +524,12 @@ private fun DrivingInfoCardContent(
                         imageVector = Icons.Outlined.Explore,
                         contentDescription = null,
                         tint = Color.White.copy(alpha = 0.78f),
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.size(15.dp),
                     )
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(5.dp))
                     Text(
                         text = "${compass.cardinal} • ${compass.degrees.toInt()}°",
-                        fontSize = 12.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
                         color = Color.White,
                         maxLines = 1,
@@ -538,10 +538,10 @@ private fun DrivingInfoCardContent(
                 }
             }
 
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(8.dp))
 
             Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (hasLyrics) {
