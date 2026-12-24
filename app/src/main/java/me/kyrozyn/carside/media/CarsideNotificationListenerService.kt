@@ -13,6 +13,7 @@ class CarsideNotificationListenerService : NotificationListenerService() {
         super.onListenerConnected()
         MediaNotificationHints.reconcileAll(this)
         NavigationNotificationHints.reconcileAll(this)
+        MessageNotificationHints.reconcileAll(this)
         MediaSessionBridge.onNotificationListenerConnected?.invoke()
         MediaSessionBridge.onMediaHintUpdated?.invoke()
         MediaSessionBridge.onNavigationHintUpdated?.invoke()
@@ -22,6 +23,7 @@ class CarsideNotificationListenerService : NotificationListenerService() {
         super.onNotificationPosted(sbn)
         MediaNotificationHints.record(this, sbn)
         NavigationNotificationHints.record(this, sbn)
+        MessageNotificationHints.record(sbn)
         MediaSessionBridge.onMediaHintUpdated?.invoke()
         MediaSessionBridge.onNavigationHintUpdated?.invoke()
     }
@@ -30,6 +32,7 @@ class CarsideNotificationListenerService : NotificationListenerService() {
         super.onNotificationRemoved(sbn)
         MediaNotificationHints.reconcilePackage(this, sbn.packageName)
         NavigationNotificationHints.reconcilePackage(this, sbn.packageName)
+        MessageNotificationHints.remove(sbn)
         MediaSessionBridge.onMediaHintUpdated?.invoke()
         MediaSessionBridge.onNavigationHintUpdated?.invoke()
     }

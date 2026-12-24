@@ -73,6 +73,8 @@ data class DashboardUiState(
     val autoMapEngine: me.kyrozyn.carside.data.settings.AutoMapEngine = me.kyrozyn.carside.data.settings.AutoMapEngine.MAPLIBRE,
     /** Google Maps Platform API Key (untuk Maps SDK, Directions, dan Places). */
     val googleMapsApiKey: String? = null,
+    /** Notifikasi pesan masuk terbaru (WhatsApp, Telegram, SMS, dll.) untuk kartu kanan atas. */
+    val incomingMessage: me.kyrozyn.carside.media.IncomingMessageHint? = null,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -80,7 +82,7 @@ class DashboardViewModel(
     private val container: AppContainer,
 ) : ViewModel() {
 
-    private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss")
+    private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
     private val _locationPermission = MutableStateFlow(
         ContextCompat.checkSelfPermission(
@@ -149,8 +151,13 @@ class DashboardViewModel(
         combine(_userLocation, container.tripRepository.activeTripState) { userLoc, activeTrip ->
             Pair(userLoc, activeTrip)
         },
-        combine(autoModeEnabled, googleMapsApiKey, autoMapEngine) { autoEnabled, apiKey, engine ->
-            Triple(autoEnabled, apiKey, engine)
+        combine(
+            autoModeEnabled,
+            googleMapsApiKey,
+            autoMapEngine,
+            me.kyrozyn.carside.media.MessageNotificationHints.latestMessage,
+        ) { autoEnabled, apiKey, engine, incomingMsg ->
+            Quadruple(autoEnabled, apiKey, engine, incomingMsg)
         },
     ) { mediaClock, shortcutsState, compassBrowsePermMode, userLocActiveTrip, autoSettings ->
         val compass = compassBrowsePermMode.first
@@ -181,6 +188,7 @@ class DashboardViewModel(
             autoModeEnabled = autoSettings.first,
             googleMapsApiKey = autoSettings.second,
             autoMapEngine = autoSettings.third,
+            incomingMessage = autoSettings.fourth,
         )
     }.stateIn(
         viewModelScope,
@@ -230,7 +238,9 @@ class DashboardViewModel(
         }
 
         viewModelScope.launch {
-            effectiveLocation.collect { _userLocation.value = it }
+            lastLocation.collect { loc ->
+                if (loc != null) _userLocation.value = loc
+            }
         }
 
         // Fetch lyrics when track changes, with debounce to avoid thrashing.
@@ -255,7 +265,7 @@ class DashboardViewModel(
         // Fetch cuaca saat lokasi berubah signifikan atau interval refresh terlewati.
         viewModelScope.launch {
             combine(
-                effectiveLocation,
+                lastLocation,
                 container.networkStatusTracker.isOnline,
             ) { loc: GeoLocation?, online: Boolean -> loc to online }
                 .collect { (loc, online) ->
@@ -279,7 +289,7 @@ class DashboardViewModel(
 
         viewModelScope.launch {
             combine(
-                effectiveLocation,
+                lastLocation,
                 container.settingsRepository.speedWarningEnabled,
             ) { loc: GeoLocation?, enabled: Boolean -> loc to enabled }
                 .collect { (loc, enabled) ->
@@ -428,6 +438,10 @@ class DashboardViewModel(
 
     fun setAutoMapEngine(engine: me.kyrozyn.carside.data.settings.AutoMapEngine) {
         container.settingsRepository.setAutoMapEngine(engine)
+    }
+
+    fun dismissIncomingMessage() {
+        me.kyrozyn.carside.media.MessageNotificationHints.dismissCurrent()
     }
 
     private fun shouldFetchWeatherForLocation(location: GeoLocation, nowMs: Long): Boolean {

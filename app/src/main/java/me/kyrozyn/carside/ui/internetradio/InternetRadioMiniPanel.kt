@@ -51,10 +51,17 @@ fun InternetRadioMiniPanel(
     val station = state.playing ?: return
     Surface(
         modifier = modifier.fillMaxSize(),
+        shape = RoundedCornerShape(24.dp),
         color = Color.Transparent,
+        shadowElevation = 10.dp,
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
         tonalElevation = 0.dp,
     ) {
-        Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .clip(RoundedCornerShape(24.dp)),
+        ) {
             // Rich deep gradient background
             Box(
                 modifier = Modifier

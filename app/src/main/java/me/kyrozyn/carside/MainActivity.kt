@@ -124,6 +124,7 @@ class MainActivity : ComponentActivity() {
                             syncAccess()
                             container.mediaController.refreshActiveSessions()
                             container.navigationRepository.refresh()
+                            container.locationProvider.refresh()
                         }
                     }
                     lifecycleOwner.lifecycle.addObserver(observer)
@@ -306,6 +307,7 @@ class MainActivity : ComponentActivity() {
                         onCloseWeatherDetails = vm::closeWeatherDetails,
                         onOpenLyricsFullscreen = vm::openLyricsFullscreen,
                         onCloseLyricsFullscreen = vm::closeLyricsFullscreen,
+                        onDismissIncomingMessage = vm::dismissIncomingMessage,
                         offlineDownloadActive = offlineDownloadActive,
                         hasOfflineMaps = hasOfflineMaps,
                         locationDotSize = locationDotSize,

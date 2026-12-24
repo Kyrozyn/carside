@@ -70,7 +70,8 @@ import me.kyrozyn.carside.ui.map.MapPane
 import me.kyrozyn.carside.ui.media.LyricsFullscreenScreen
 import me.kyrozyn.carside.ui.media.MediaPlayerPanel
 import me.kyrozyn.carside.ui.navigation.NavigationPanel
-import me.kyrozyn.carside.ui.status.UnifiedDashboardStatusBar
+import me.kyrozyn.carside.ui.status.CoolwalkNavigationRail
+import me.kyrozyn.carside.ui.status.CoolwalkTopRightCard
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -103,6 +104,7 @@ fun DashboardScreen(
     onOpenGarage: () -> Unit = {},
     onOpenLyricsFullscreen: () -> Unit = {},
     onCloseLyricsFullscreen: () -> Unit = {},
+    onDismissIncomingMessage: () -> Unit = {},
     hasOfflineMaps: Boolean = false,
     locationDotSize: Float = 60f,
     locationRefreshIntervalMs: Long = 60_000L,
@@ -110,120 +112,132 @@ fun DashboardScreen(
     onSwitchToMapLibre: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    val hasLyrics = uiState.lyricsState is me.kyrozyn.carside.domain.model.LyricsState.Found ||
+        uiState.lyricsState is me.kyrozyn.carside.domain.model.LyricsState.Loading
+
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .background(Color(0xFF06080C)),
     ) {
-        // Scaffold memberi slot konten tinggi pasti; Column+weight pada Row sering kolaps (peta/media tinggi 0).
-        Scaffold(
+        Row(
             modifier = Modifier.fillMaxSize(),
-            containerColor = MaterialTheme.colorScheme.background,
-            bottomBar = {
-                UnifiedDashboardStatusBar(
-                    clockText = uiState.clockText,
-                    gpsSpeedMps = uiState.userLocation?.speedMps,
-                    compass = uiState.compass,
-                    shortcuts = uiState.shortcutPackages,
-                    weather = uiState.weather,
-                    onShortcutClick = { slot ->
-                        val pkg = uiState.shortcutPackages.getOrNull(slot)
-                        if (pkg.isNullOrBlank()) onOpenShortcutPicker(slot) else onLaunchShortcutApp(pkg)
-                    },
-                    onShortcutLongPress = onOpenShortcutPicker,
-                    onWeatherClick = onOpenWeatherDetails,
-                )
-            },
-        ) { innerPadding ->
-            Row(
-                modifier = Modifier
-                    .padding(innerPadding)
-                    .fillMaxSize(),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .weight(0.62f)
-                        .fillMaxHeight()
-                        .background(MaterialTheme.colorScheme.surface),
-                ) {
-                    var showMapOverride by remember { mutableStateOf(false) }
-                    LaunchedEffect(uiState.navigation.active) {
-                        if (!uiState.navigation.active) showMapOverride = false
-                    }
+        ) {
+            // ── DOCK VERTIKAL KIRI (Android Auto Coolwalk Rail) ────────────
+            CoolwalkNavigationRail(
+                clockText = uiState.clockText,
+                shortcuts = uiState.shortcutPackages,
+                onShortcutClick = { slot ->
+                    val pkg = uiState.shortcutPackages.getOrNull(slot)
+                    if (pkg.isNullOrBlank()) onOpenShortcutPicker(slot) else onLaunchShortcutApp(pkg)
+                },
+                onShortcutLongPress = onOpenShortcutPicker,
+                onOpenSettings = onOpenSettings,
+                onOpenAppDrawer = onOpenAppDrawer,
+            )
 
-                    val showNavPanel = uiState.navigation.active && !showMapOverride
-                    if (showNavPanel) {
-                        NavigationPanel(
-                            state = uiState.navigation,
-                            onOpenSourceApp = {
-                                val pkg = uiState.navigation.sourceApp.packageName
-                                if (pkg.isNotBlank()) onLaunchShortcutApp(pkg)
-                            },
-                            onSwitchToMap = { showMapOverride = true },
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    } else if (uiState.autoModeEnabled) {
-                        AutoMapPane(
-                            hasLocationPermission = uiState.locationPermissionGranted,
-                            userLocation = uiState.userLocation,
-                            bearing = uiState.mapBearingDegrees,
-                            apiKey = uiState.googleMapsApiKey,
-                            autoMapEngine = uiState.autoMapEngine,
-                            autoNavigationManager = autoNavigationManager,
-                            onOpenSettings = onOpenSettings,
-                            onSwitchToMapLibre = onSwitchToMapLibre,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    } else {
-                        MapPane(
-                            hasLocationPermission = uiState.locationPermissionGranted,
-                            userLocation = uiState.userLocation,
-                            bearing = uiState.mapBearingDegrees,
-                            onNavigationClick = if (uiState.navigation.active) {
-                                { showMapOverride = false }
-                            } else null,
-                            modifier = Modifier.fillMaxSize(),
-                            useOfflineStyle = hasOfflineMaps,
-                            locationDotSize = locationDotSize,
-                            locationRefreshIntervalMs = locationRefreshIntervalMs,
-                        )
-                    }
+            // ── KANVAS UTAMA: Peta Rounded Full-Bleed + Kartu Mengambang Kanan ──
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .padding(start = 8.dp, top = 8.dp, end = 8.dp, bottom = 8.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(MaterialTheme.colorScheme.surface),
+            ) {
+                var showMapOverride by remember { mutableStateOf(false) }
+                LaunchedEffect(uiState.navigation.active) {
+                    if (!uiState.navigation.active) showMapOverride = false
                 }
 
-                Box(
-                    modifier = Modifier
-                        .width(1.dp)
-                        .fillMaxHeight()
-                        .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
-                )
+                val showNavPanel = uiState.navigation.active && !showMapOverride
+                if (showNavPanel) {
+                    NavigationPanel(
+                        state = uiState.navigation,
+                        onOpenSourceApp = {
+                            val pkg = uiState.navigation.sourceApp.packageName
+                            if (pkg.isNotBlank()) onLaunchShortcutApp(pkg)
+                        },
+                        onSwitchToMap = { showMapOverride = true },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else if (uiState.autoModeEnabled) {
+                    AutoMapPane(
+                        hasLocationPermission = uiState.locationPermissionGranted,
+                        userLocation = uiState.userLocation,
+                        bearing = uiState.mapBearingDegrees,
+                        apiKey = uiState.googleMapsApiKey,
+                        autoMapEngine = uiState.autoMapEngine,
+                        autoNavigationManager = autoNavigationManager,
+                        onOpenSettings = onOpenSettings,
+                        onSwitchToMapLibre = onSwitchToMapLibre,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    MapPane(
+                        hasLocationPermission = uiState.locationPermissionGranted,
+                        userLocation = uiState.userLocation,
+                        bearing = uiState.mapBearingDegrees,
+                        onNavigationClick = if (uiState.navigation.active) {
+                            { showMapOverride = false }
+                        } else null,
+                        modifier = Modifier.fillMaxSize(),
+                        useOfflineStyle = hasOfflineMaps,
+                        locationDotSize = locationDotSize,
+                        locationRefreshIntervalMs = locationRefreshIntervalMs,
+                    )
+                }
 
-                Box(
+                // ── KOLOM KARTU MENGAMBANG KANAN (Info/Pesan + Media Player) ──
+                Column(
                     modifier = Modifier
-                        .weight(0.38f)
+                        .align(Alignment.CenterEnd)
                         .fillMaxHeight()
-                        .background(MaterialTheme.colorScheme.surface),
+                        .width(296.dp)
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    if (internetRadioState.playing != null) {
-                        InternetRadioMiniPanel(
-                            state = internetRadioState,
-                            onOpenInternetRadio = onOpenInternetRadio,
-                            onStop = onStopInternetRadio,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    } else {
-                        MediaPlayerPanel(
-                            state = uiState.media,
-                            notificationListenerEnabled = notificationListenerEnabled,
-                            onBrowseClick = onBrowseClick,
-                            onOpenNotificationAccessSettings = onOpenNotificationAccessSettings,
-                            onPlayPause = onPlayPause,
-                            onNext = onNext,
-                            onPrevious = onPrevious,
-                            onSeekTo = onSeekTo,
-                            onOpenBluetoothMusic = onOpenBluetoothMusic,
-                            lyricsState = uiState.lyricsState,
-                            modifier = Modifier.fillMaxSize(),
-                        )
+                    CoolwalkTopRightCard(
+                        incomingMessage = uiState.incomingMessage,
+                        gpsSpeedMps = uiState.userLocation?.speedMps,
+                        compass = uiState.compass,
+                        weather = uiState.weather,
+                        hasLyrics = hasLyrics,
+                        onOpenMessageApp = onLaunchShortcutApp,
+                        onDismissMessage = onDismissIncomingMessage,
+                        onWeatherClick = onOpenWeatherDetails,
+                        onOpenGarage = onOpenGarage,
+                        onOpenInternetRadio = onOpenInternetRadio,
+                        onOpenLyricsFullscreen = onOpenLyricsFullscreen,
+                    )
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                    ) {
+                        if (internetRadioState.playing != null) {
+                            InternetRadioMiniPanel(
+                                state = internetRadioState,
+                                onOpenInternetRadio = onOpenInternetRadio,
+                                onStop = onStopInternetRadio,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        } else {
+                            MediaPlayerPanel(
+                                state = uiState.media,
+                                notificationListenerEnabled = notificationListenerEnabled,
+                                onBrowseClick = onBrowseClick,
+                                onOpenNotificationAccessSettings = onOpenNotificationAccessSettings,
+                                onPlayPause = onPlayPause,
+                                onNext = onNext,
+                                onPrevious = onPrevious,
+                                onSeekTo = onSeekTo,
+                                onOpenBluetoothMusic = onOpenBluetoothMusic,
+                                lyricsState = uiState.lyricsState,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
                     }
                 }
             }
@@ -239,18 +253,20 @@ fun DashboardScreen(
             Surface(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .fillMaxWidth(0.88f)
-                    .padding(top = 8.dp),
-                shape = RoundedCornerShape(32.dp),
+                    .fillMaxWidth(0.56f)
+                    .padding(top = 12.dp),
+                shape = RoundedCornerShape(24.dp),
+                color = Color(0xFF101319).copy(alpha = 0.94f),
                 tonalElevation = 4.dp,
-                shadowElevation = 2.dp,
+                shadowElevation = 6.dp,
             ) {
-                Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
                     Text(
                         text = "Unduh peta offline: ${active.label}",
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
-                        maxLines = 2,
+                        color = Color.White,
+                        maxLines = 1,
                     )
                     Spacer(Modifier.height(6.dp))
                     if (p != null) {
@@ -263,97 +279,6 @@ fun DashboardScreen(
                     }
                 }
             }
-        }
-
-        // App drawer + pengaturan (pojok kiri atas)
-        Row(
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(
-                onClick = onOpenAppDrawer,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(32.dp))
-                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)),
-            ) {
-                Icon(
-                    Icons.Default.Apps,
-                    contentDescription = "Semua aplikasi",
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(26.dp),
-                )
-            }
-            IconButton(
-                onClick = onOpenSettings,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(32.dp))
-                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)),
-            ) {
-                Icon(
-                    Icons.Default.Settings,
-                    contentDescription = "Pengaturan",
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(26.dp),
-                )
-            }
-        }
-
-        // Tombol Garage + Radio Internet (pojok kanan atas)
-        Column(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(12.dp),
-            horizontalAlignment = Alignment.End,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val hasLyrics = uiState.lyricsState is me.kyrozyn.carside.domain.model.LyricsState.Found
-                            || uiState.lyricsState is me.kyrozyn.carside.domain.model.LyricsState.Loading
-                    if (hasLyrics) {
-                        IconButton(
-                            onClick = onOpenLyricsFullscreen,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(32.dp))
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
-                        ) {
-                            Icon(
-                                Icons.Default.MusicNote,
-                                contentDescription = "Lirik lagu",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(26.dp),
-                            )
-                        }
-                    }
-                    IconButton(
-                        onClick = onOpenGarage,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(32.dp))
-                            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)),
-                    ) {
-                        Icon(
-                            Icons.Default.LocalGasStation,
-                            contentDescription = "Garage — Trip & BBM",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(26.dp),
-                        )
-                    }
-                    IconButton(
-                        onClick = onOpenInternetRadio,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(32.dp))
-                            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)),
-                    ) {
-                        Icon(
-                            Icons.Default.Podcasts,
-                            contentDescription = "Radio Internet",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(26.dp),
-                        )
-                    }
-                }
         }
 
         // Fullscreen lyrics overlay

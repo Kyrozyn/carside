@@ -38,13 +38,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Directions
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Traffic
 import androidx.compose.material.icons.filled.TurnLeft
 import androidx.compose.material.icons.filled.TurnRight
@@ -67,6 +70,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -330,6 +334,7 @@ fun AutoMapPane(
     var isTrafficEnabled by remember { mutableStateOf(true) }
     var isSatellite by remember { mutableStateOf(false) }
     var recenterTrigger by remember { mutableStateOf(0L) }
+    var zoomEvent by remember { mutableStateOf<Pair<Long, Float>?>(null) }
     var isCameraFollowingUser by remember { mutableStateOf(true) }
     var lastRerouteAtMs by remember { mutableStateOf(0L) }
 
@@ -456,6 +461,7 @@ fun AutoMapPane(
                 onSelectRoute = { autoNavigationManager?.selectRoute(it) },
                 onSwitchToMapLibre = onSwitchToMapLibre,
                 recenterTrigger = recenterTrigger,
+                zoomEvent = zoomEvent,
                 isCameraFollowingUser = isCameraFollowingUser,
                 onUserGesture = { isCameraFollowingUser = false },
                 modifier = Modifier.fillMaxSize(),
@@ -479,10 +485,88 @@ fun AutoMapPane(
                 isDark = isDark,
                 onCameraCenterChanged = { cameraCenterTarget = it },
                 recenterTrigger = recenterTrigger,
+                zoomEvent = zoomEvent,
                 isCameraFollowingUser = isCameraFollowingUser,
                 onUserGesture = { isCameraFollowingUser = false },
                 modifier = Modifier.fillMaxSize(),
             )
+        }
+
+        // ── FLOATING CONTROLS SISI KIRI PETA (Gaya Android Auto Coolwalk) ──
+        Column(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(start = 10.dp, top = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            FloatingControlIconButton(
+                icon = Icons.Default.Settings,
+                contentDescription = "Pengaturan",
+                isActive = false,
+                onClick = onOpenSettings,
+            )
+            FloatingControlIconButton(
+                icon = Icons.Default.Traffic,
+                contentDescription = "Lalu Lintas",
+                isActive = isTrafficEnabled,
+                onClick = { isTrafficEnabled = !isTrafficEnabled },
+            )
+            FloatingControlIconButton(
+                icon = Icons.Default.MyLocation,
+                contentDescription = "Lokasi Saya",
+                isActive = !isCameraFollowingUser,
+                onClick = {
+                    isCameraFollowingUser = true
+                    recenterTrigger = System.currentTimeMillis()
+                },
+            )
+            FloatingControlIconButton(
+                icon = Icons.Default.Layers,
+                contentDescription = "Tipe Peta",
+                isActive = isSatellite,
+                onClick = { isSatellite = !isSatellite },
+            )
+        }
+
+        // ── PILL ZOOM + / - (Pojok Kiri Bawah ala Android Auto Coolwalk) ──
+        Surface(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = 10.dp, bottom = 12.dp)
+                .width(42.dp),
+            shape = RoundedCornerShape(21.dp),
+            color = Color(0xFF0E1117).copy(alpha = 0.92f),
+            shadowElevation = 6.dp,
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                IconButton(
+                    onClick = { zoomEvent = System.currentTimeMillis() to 1f },
+                    modifier = Modifier.size(42.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = "Perbesar",
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                    color = Color.White.copy(alpha = 0.14f),
+                )
+                IconButton(
+                    onClick = { zoomEvent = System.currentTimeMillis() to -1f },
+                    modifier = Modifier.size(42.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Remove,
+                        contentDescription = "Perkecil",
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
         }
 
         // ── TOP BAR: Pencarian Android Auto & Kategori Cepat ───────────
@@ -491,18 +575,18 @@ fun AutoMapPane(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .fillMaxWidth()
-                    .padding(start = 124.dp, top = 12.dp, end = 12.dp),
+                    .padding(start = 62.dp, top = 12.dp, end = 316.dp),
             ) {
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp),
                     shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
-                    shadowElevation = 6.dp,
+                    color = Color(0xFF101319).copy(alpha = 0.92f),
+                    shadowElevation = 8.dp,
                     border = androidx.compose.foundation.BorderStroke(
                         1.dp,
-                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                        Color.White.copy(alpha = 0.10f),
                     ),
                 ) {
                     Row(
@@ -514,10 +598,10 @@ fun AutoMapPane(
                         Icon(
                             imageVector = Icons.Default.Search,
                             contentDescription = "Cari",
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = Color(0xFF18E0FF),
                             modifier = Modifier.size(22.dp),
                         )
-                        Spacer(Modifier.width(10.dp))
+                        Spacer(Modifier.width(8.dp))
                         OutlinedTextField(
                             value = searchQuery,
                             onValueChange = { query ->
@@ -539,8 +623,9 @@ fun AutoMapPane(
                             },
                             placeholder = {
                                 Text(
-                                    "Cari tempat atau alamat...",
+                                    "Cari tujuan...",
                                     style = MaterialTheme.typography.bodyMedium,
+                                    color = Color.White.copy(alpha = 0.6f),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -548,6 +633,9 @@ fun AutoMapPane(
                             modifier = Modifier.weight(1f),
                             singleLine = true,
                             colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = Color.White,
+                                unfocusedTextColor = Color.White,
+                                cursorColor = Color(0xFF18E0FF),
                                 focusedBorderColor = Color.Transparent,
                                 unfocusedBorderColor = Color.Transparent,
                             ),
@@ -563,7 +651,7 @@ fun AutoMapPane(
                                 Icon(
                                     imageVector = Icons.Default.Close,
                                     contentDescription = "Hapus",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    tint = Color.White.copy(alpha = 0.7f),
                                     modifier = Modifier.size(18.dp),
                                 )
                             }
@@ -578,9 +666,9 @@ fun AutoMapPane(
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .fillMaxWidth()
-                        .padding(start = 12.dp, top = 68.dp, end = 12.dp)
+                        .padding(start = 62.dp, top = 66.dp, end = 316.dp)
                         .clickable { onOpenSettings() },
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(18.dp),
                     color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.95f),
                     shadowElevation = 4.dp,
                 ) {
@@ -600,7 +688,7 @@ fun AutoMapPane(
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.tertiary,
                             ),
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(12.dp),
                         ) {
                             Text("Pengaturan", fontSize = 12.sp)
                         }
@@ -612,7 +700,7 @@ fun AutoMapPane(
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .fillMaxWidth()
-                        .padding(start = 12.dp, top = 68.dp, end = 12.dp)
+                        .padding(start = 62.dp, top = 66.dp, end = 316.dp)
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -659,18 +747,18 @@ fun AutoMapPane(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .fillMaxWidth()
-                    .padding(start = 12.dp, top = 114.dp, end = 12.dp),
+                    .padding(start = 62.dp, top = 112.dp, end = 316.dp),
             ) {
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = 240.dp),
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.98f),
-                    shadowElevation = 8.dp,
+                    shape = RoundedCornerShape(20.dp),
+                    color = Color(0xFF101319).copy(alpha = 0.96f),
+                    shadowElevation = 10.dp,
                     border = androidx.compose.foundation.BorderStroke(
                         1.dp,
-                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
+                        Color.White.copy(alpha = 0.10f),
                     ),
                 ) {
                     if (isSearching) {
@@ -680,7 +768,10 @@ fun AutoMapPane(
                                 .padding(24.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            CircularProgressIndicator(modifier = Modifier.size(28.dp))
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(28.dp),
+                                color = Color(0xFF18E0FF),
+                            )
                         }
                     } else {
                         LazyColumn {
@@ -711,7 +802,7 @@ fun AutoMapPane(
                                     Icon(
                                         imageVector = Icons.Default.Place,
                                         contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
+                                        tint = Color(0xFF18E0FF),
                                         modifier = Modifier.size(22.dp),
                                     )
                                     Spacer(Modifier.width(12.dp))
@@ -720,59 +811,24 @@ fun AutoMapPane(
                                             text = place.name,
                                             style = MaterialTheme.typography.titleSmall,
                                             fontWeight = FontWeight.SemiBold,
+                                            color = Color.White,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
                                         Text(
                                             text = place.address,
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            color = Color.White.copy(alpha = 0.65f),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
                                     }
                                 }
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+                                HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
                             }
                         }
                     }
                 }
-            }
-        }
-
-        // ── FLOATING CONTROLS (Pojok Kanan Peta) ───────────────────────
-        Column(
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .padding(end = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            // Tombol Lokasi Saat Ini (Re-center)
-            FloatingControlIconButton(
-                icon = Icons.Default.MyLocation,
-                contentDescription = "Lokasi Saya",
-                isActive = !isCameraFollowingUser,
-            ) {
-                isCameraFollowingUser = true
-                recenterTrigger = System.currentTimeMillis()
-            }
-
-            // Traffic Layer Toggle
-            FloatingControlIconButton(
-                icon = Icons.Default.Traffic,
-                contentDescription = "Lalu Lintas",
-                isActive = isTrafficEnabled,
-            ) {
-                isTrafficEnabled = !isTrafficEnabled
-            }
-
-            // Satellite / Map Type Toggle
-            FloatingControlIconButton(
-                icon = Icons.Default.Layers,
-                contentDescription = "Tipe Peta",
-                isActive = isSatellite,
-            ) {
-                isSatellite = !isSatellite
             }
         }
 
@@ -783,9 +839,9 @@ fun AutoMapPane(
 
             Surface(
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
+                    .align(Alignment.BottomStart)
                     .fillMaxWidth()
-                    .padding(12.dp),
+                    .padding(start = 62.dp, bottom = 12.dp, end = 316.dp),
                 shape = RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
                 shadowElevation = 10.dp,
@@ -1021,85 +1077,49 @@ fun AutoMapPane(
             val dynamicDistanceText = routeProgress?.let { formatDistanceMeters(it.remainingDistanceMeters) }
                 ?: route.distanceText
 
-            // 1. KARTU MANUVER HIJAU (Pojok Kiri Atas ala Android Auto)
+            // 1. KARTU MANUVER HIJAU (Pojok Kiri Atas ala Android Auto Coolwalk)
             Column(
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .padding(start = 12.dp, top = 66.dp)
-                    .widthIn(max = 380.dp),
+                    .padding(start = 62.dp, top = 12.dp)
+                    .widthIn(max = 320.dp),
             ) {
                 Surface(
                     shape = RoundedCornerShape(
-                        topStart = 16.dp,
-                        topEnd = 16.dp,
-                        bottomStart = if (nextStep != null) 0.dp else 16.dp,
-                        bottomEnd = 16.dp,
+                        topStart = 20.dp,
+                        topEnd = 20.dp,
+                        bottomStart = if (nextStep != null) 0.dp else 20.dp,
+                        bottomEnd = 20.dp,
                     ),
-                    color = Color(0xFF0F5A47),
-                    shadowElevation = 8.dp,
+                    color = Color(0xFF0B6B46),
+                    shadowElevation = 10.dp,
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         ManeuverIcon(
                             maneuver = currentStep?.maneuver,
                             instruction = currentStep?.instruction,
-                            modifier = Modifier.size(28.dp),
+                            modifier = Modifier.size(34.dp),
                         )
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
+                            if (stepDistanceText.isNotBlank()) {
+                                Text(
+                                    text = stepDistanceText,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = Color.White.copy(alpha = 0.88f),
+                                )
+                            }
                             Text(
                                 text = currentStep?.instruction?.ifBlank { "Ikuti jalan terus" } ?: "Ikuti rute ke ${selectedPlace?.name ?: route.endAddress}",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            if (stepDistanceText.isNotBlank()) {
-                                Text(
-                                    text = stepDistanceText,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = Color.White.copy(alpha = 0.85f),
-                                )
-                            }
-                        }
-
-                        // Tombol panah langkah rute (berguna terutama jika headunit tanpa GPS)
-                        if (steps.size > 1) {
-                            Spacer(Modifier.width(6.dp))
-                            IconButton(
-                                onClick = { autoNavigationManager?.previousStep() },
-                                enabled = currentStepIndex > 0,
-                                modifier = Modifier
-                                    .size(30.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = if (currentStepIndex > 0) 0.2f else 0.05f)),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = "Sebelumnya",
-                                    tint = if (currentStepIndex > 0) Color.White else Color.White.copy(alpha = 0.3f),
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            }
-                            Spacer(Modifier.width(4.dp))
-                            IconButton(
-                                onClick = { autoNavigationManager?.nextStep() },
-                                enabled = currentStepIndex < steps.size - 1,
-                                modifier = Modifier
-                                    .size(30.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = if (currentStepIndex < steps.size - 1) 0.2f else 0.05f)),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                    contentDescription = "Berikutnya",
-                                    tint = if (currentStepIndex < steps.size - 1) Color.White else Color.White.copy(alpha = 0.3f),
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            }
                         }
                     }
                 }
@@ -1107,12 +1127,12 @@ fun AutoMapPane(
                 // Sub-Box "Then" jika ada langkah rute selanjutnya
                 if (nextStep != null) {
                     Surface(
-                        shape = RoundedCornerShape(bottomStart = 14.dp, bottomEnd = 14.dp),
-                        color = Color(0xFF093D30),
+                        shape = RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp),
+                        color = Color(0xFF074C32),
                         shadowElevation = 4.dp,
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
@@ -1132,7 +1152,7 @@ fun AutoMapPane(
                 }
             }
 
-            // 2. KARTU STATUS PERJALANAN / ETA PILL (Pojok Kiri Bawah ala Android Auto)
+            // 2. KARTU STATUS PERJALANAN / ETA CARD (Pojok Kiri Bawah ala Android Auto Coolwalk)
             val etaTimeText = remember(dynamicDurationSeconds, userLocation) {
                 try {
                     LocalTime.now()
@@ -1146,86 +1166,126 @@ fun AutoMapPane(
             Surface(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
-                    .padding(start = 14.dp, bottom = 14.dp),
-                shape = RoundedCornerShape(24.dp),
-                color = Color(0xFF1E2124).copy(alpha = 0.94f),
-                shadowElevation = 8.dp,
+                    .padding(start = 62.dp, bottom = 12.dp)
+                    .widthIn(min = 240.dp, max = 300.dp),
+                shape = RoundedCornerShape(22.dp),
+                color = Color(0xFF0D1016).copy(alpha = 0.94f),
+                shadowElevation = 10.dp,
                 border = androidx.compose.foundation.BorderStroke(
                     1.dp,
-                    Color.White.copy(alpha = 0.12f),
+                    Color.White.copy(alpha = 0.10f),
                 ),
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                Column(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    IconButton(
-                        onClick = {
-                            isCameraFollowingUser = true
-                            recenterTrigger = System.currentTimeMillis()
-                            autoNavigationManager?.stopNavigation()
-                        },
-                        modifier = Modifier.size(24.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = "Keluar Navigasi",
-                            tint = Color.White.copy(alpha = 0.85f),
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-
-                    Text(
-                        text = dynamicDurationText,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF2DD36F),
-                    )
-
-                    Text(
-                        text = "•",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.5f),
-                    )
-
-                    Text(
-                        text = dynamicDistanceText,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White,
-                    )
-
-                    if (etaTimeText.isNotBlank()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = "•",
+                            text = dynamicDurationText,
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF34D399),
+                        )
+                        val metaLine = buildString {
+                            append(dynamicDistanceText)
+                            if (etaTimeText.isNotBlank()) {
+                                append(" • ")
+                                append(etaTimeText)
+                            }
+                        }
+                        Text(
+                            text = metaLine,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White.copy(alpha = 0.5f),
-                        )
-
-                        Text(
-                            text = etaTimeText,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White.copy(alpha = 0.85f),
-                        )
-                    }
-
-                    val destName = selectedPlace?.name ?: route.endAddress
-                    if (destName.isNotBlank()) {
-                        Text(
-                            text = "•",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White.copy(alpha = 0.5f),
-                        )
-
-                        Text(
-                            text = destName,
-                            style = MaterialTheme.typography.bodySmall,
                             color = Color.White.copy(alpha = 0.85f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.widthIn(max = 150.dp),
                         )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        // Tombol keluar navigasi
+                        Surface(
+                            modifier = Modifier.size(38.dp),
+                            shape = CircleShape,
+                            color = Color.White.copy(alpha = 0.12f),
+                        ) {
+                            IconButton(
+                                onClick = {
+                                    isCameraFollowingUser = true
+                                    recenterTrigger = System.currentTimeMillis()
+                                    autoNavigationManager?.stopNavigation()
+                                },
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "Keluar Navigasi",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+
+                        if (steps.size > 1) {
+                            Surface(
+                                modifier = Modifier.size(38.dp),
+                                shape = CircleShape,
+                                color = Color.White.copy(alpha = if (currentStepIndex > 0) 0.12f else 0.05f),
+                            ) {
+                                IconButton(
+                                    onClick = { autoNavigationManager?.previousStep() },
+                                    enabled = currentStepIndex > 0,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = "Langkah Sebelumnya",
+                                        tint = Color.White.copy(alpha = if (currentStepIndex > 0) 0.95f else 0.3f),
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                            Surface(
+                                modifier = Modifier.size(38.dp),
+                                shape = CircleShape,
+                                color = Color.White.copy(alpha = if (currentStepIndex < steps.size - 1) 0.12f else 0.05f),
+                            ) {
+                                IconButton(
+                                    onClick = { autoNavigationManager?.nextStep() },
+                                    enabled = currentStepIndex < steps.size - 1,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                        contentDescription = "Langkah Berikutnya",
+                                        tint = Color.White.copy(alpha = if (currentStepIndex < steps.size - 1) 0.95f else 0.3f),
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                        }
+
+                        Surface(
+                            modifier = Modifier.size(38.dp),
+                            shape = CircleShape,
+                            color = Color.White.copy(alpha = 0.12f),
+                        ) {
+                            IconButton(
+                                onClick = {
+                                    isCameraFollowingUser = true
+                                    recenterTrigger = System.currentTimeMillis()
+                                },
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.MyLocation,
+                                    contentDescription = "Pusatkan Lokasi",
+                                    tint = Color(0xFF18E0FF),
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -1256,6 +1316,7 @@ private fun MapLibreEngine(
     isDark: Boolean,
     onCameraCenterChanged: (GmsLatLng) -> Unit,
     recenterTrigger: Long = 0L,
+    zoomEvent: Pair<Long, Float>? = null,
     isCameraFollowingUser: Boolean = true,
     onUserGesture: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -1264,14 +1325,18 @@ private fun MapLibreEngine(
     val lifecycleOwner = LocalLifecycleOwner.current
     var mapRef by remember { mutableStateOf<MapLibreMap?>(null) }
     var isStyleLoaded by remember { mutableStateOf(false) }
+    var resumeEpoch by remember { mutableStateOf(0L) }
+    val latestUserLocation by rememberUpdatedState(userLocation)
 
     val mapView = remember(context) {
         MlMapView(context).apply {
             addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
                 val h = v.height
-                if (h > 0) {
-                    val topPadding = (h * 0.52f).toInt()
-                    mapRef?.setPadding(0, topPadding, 0, 0)
+                val w = v.width
+                if (h > 0 && w > 0) {
+                    val topPadding = (h * 0.44f).toInt()
+                    val rightPadding = (310f * v.resources.displayMetrics.density).toInt().coerceAtMost((w * 0.36f).toInt())
+                    mapRef?.setPadding(0, topPadding, rightPadding, 0)
                 }
             }
         }
@@ -1281,7 +1346,10 @@ private fun MapLibreEngine(
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_START   -> mapView.onStart()
-                Lifecycle.Event.ON_RESUME  -> mapView.onResume()
+                Lifecycle.Event.ON_RESUME  -> {
+                    mapView.onResume()
+                    resumeEpoch++
+                }
                 Lifecycle.Event.ON_PAUSE   -> mapView.onPause()
                 Lifecycle.Event.ON_STOP    -> mapView.onStop()
                 Lifecycle.Event.ON_DESTROY -> mapView.onDestroy()
@@ -1307,10 +1375,17 @@ private fun MapLibreEngine(
         isStyleLoaded = false
         val styleJson = getStyleJson(isDark, isSatellite, isTrafficEnabled)
         map.setStyle(MlStyle.Builder().fromJson(styleJson)) { loadedStyle ->
-            setupMapLibreStyleLayers(loadedStyle, context, userLocation)
+            setupMapLibreStyleLayers(loadedStyle, context, latestUserLocation)
             isStyleLoaded = true
             AppLogger.i("MapLibre", "MapLibre style berhasil dimuat (satelit=$isSatellite, dark=$isDark, traffic=$isTrafficEnabled)")
         }
+    }
+
+    LaunchedEffect(zoomEvent) {
+        val ev = zoomEvent ?: return@LaunchedEffect
+        val map = mapRef ?: return@LaunchedEffect
+        val newZoom = (map.cameraPosition.zoom + ev.second).coerceIn(3.0, 20.0)
+        map.animateCamera(MlCameraUpdateFactory.zoomTo(newZoom), 300)
     }
 
     // Re-center kamera secara manual saat tombol MyLocation diklik
@@ -1377,7 +1452,7 @@ private fun MapLibreEngine(
     }
 
     // Perbarui penanda kendaraan dan pin tujuan
-    LaunchedEffect(mapRef, isStyleLoaded, userLocation, isNavigating, activeRoute, currentStepIndex, effectiveBearing, selectedPlace) {
+    LaunchedEffect(mapRef, isStyleLoaded, userLocation, isNavigating, activeRoute, currentStepIndex, effectiveBearing, selectedPlace, resumeEpoch) {
         val map = mapRef ?: return@LaunchedEffect
         if (!isStyleLoaded) return@LaunchedEffect
         val style = map.style ?: return@LaunchedEffect
@@ -1507,13 +1582,16 @@ private fun MapLibreEngine(
                 map.uiSettings.isAttributionEnabled = false
 
                 val h = mapView.height
-                if (h > 0) {
-                    val topPadding = (h * 0.52f).toInt()
-                    map.setPadding(0, topPadding, 0, 0)
+                val w = mapView.width
+                if (h > 0 && w > 0) {
+                    val topPadding = (h * 0.44f).toInt()
+                    val rightPadding = (310f * mapView.resources.displayMetrics.density).toInt().coerceAtMost((w * 0.36f).toInt())
+                    map.setPadding(0, topPadding, rightPadding, 0)
                 }
 
-                val startPos = if (userLocation != null) {
-                    MlLatLng(userLocation.latitude, userLocation.longitude)
+                val currentLoc = latestUserLocation
+                val startPos = if (currentLoc != null) {
+                    MlLatLng(currentLoc.latitude, currentLoc.longitude)
                 } else {
                     MlLatLng(-6.1754, 106.8272)
                 }
@@ -1567,6 +1645,7 @@ private fun GoogleMapsOfficialEngine(
     onSelectRoute: (Int) -> Unit,
     onSwitchToMapLibre: () -> Unit,
     recenterTrigger: Long = 0L,
+    zoomEvent: Pair<Long, Float>? = null,
     isCameraFollowingUser: Boolean = true,
     onUserGesture: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -1578,6 +1657,9 @@ private fun GoogleMapsOfficialEngine(
     var passedRoutePolyline by remember { mutableStateOf<GmsPolyline?>(null) }
     var destinationMarker by remember { mutableStateOf<GmsMarker?>(null) }
     var userNavMarker by remember { mutableStateOf<GmsMarker?>(null) }
+    var resumeEpoch by remember { mutableStateOf(0L) }
+    var lastMarkerResumeEpoch by remember { mutableStateOf(-1L) }
+    val latestUserLocation by rememberUpdatedState(userLocation)
 
     val gmsStatus = remember {
         GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context)
@@ -1660,7 +1742,10 @@ private fun GoogleMapsOfficialEngine(
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_START   -> mapView.onStart()
-                Lifecycle.Event.ON_RESUME  -> mapView.onResume()
+                Lifecycle.Event.ON_RESUME  -> {
+                    mapView.onResume()
+                    resumeEpoch++
+                }
                 Lifecycle.Event.ON_PAUSE   -> mapView.onPause()
                 Lifecycle.Event.ON_STOP    -> mapView.onStop()
                 Lifecycle.Event.ON_DESTROY -> mapView.onDestroy()
@@ -1680,18 +1765,21 @@ private fun GoogleMapsOfficialEngine(
         }
     }
 
-    // Tangani status izin lokasi secara reaktif pada Google Maps SDK
-    LaunchedEffect(googleMap, hasLocationPermission) {
+    // Tangani status izin lokasi secara reaktif + rebind MyLocation layer setelah headunit bangun dari sleep
+    LaunchedEffect(googleMap, hasLocationPermission, resumeEpoch) {
         val map = googleMap ?: return@LaunchedEffect
         if (hasLocationPermission) {
-            try {
+            runCatching {
+                if (resumeEpoch > 0L) {
+                    map.isMyLocationEnabled = false
+                }
                 map.isMyLocationEnabled = true
-            } catch (_: SecurityException) {}
+            }
         }
     }
 
     // Kamera & penanda lokasi mengikuti lokasi & rute pada Google Maps SDK
-    LaunchedEffect(googleMap, userLocation, isNavigating, activeRoute, currentStepIndex, bearing, effectiveBearing, isCameraFollowingUser) {
+    LaunchedEffect(googleMap, userLocation, isNavigating, activeRoute, currentStepIndex, bearing, effectiveBearing, isCameraFollowingUser, resumeEpoch) {
         val map = googleMap ?: return@LaunchedEffect
 
         val navTarget = if (isNavigating && activeRoute != null) {
@@ -1735,11 +1823,18 @@ private fun GoogleMapsOfficialEngine(
             }
         }
 
-        // Tampilkan / perbarui marker posisi pengguna (panah saat navigasi, titik biru saat standby/awal masuk)
+        // Tampilkan / perbarui marker posisi pengguna (panah saat navigasi, titik biru saat standby/awal masuk).
+        // Saat resumeEpoch berubah (headunit bangun dari sleep), buat ulang marker agar pasti tergambar di surface baru.
         if (navTarget != null) {
             val iconBmp = if (isNavigating) createNavArrowBitmap(context) else createLocationDotBitmap(context)
             val iconDesc = BitmapDescriptorFactory.fromBitmap(iconBmp)
             val rot = if (isNavigating) effectiveBearing else 0f
+            val needsRecreate = lastMarkerResumeEpoch != resumeEpoch
+            if (needsRecreate) {
+                userNavMarker?.remove()
+                userNavMarker = null
+                lastMarkerResumeEpoch = resumeEpoch
+            }
             val existing = userNavMarker
             if (existing == null) {
                 userNavMarker = map.addMarker(
@@ -1855,14 +1950,24 @@ private fun GoogleMapsOfficialEngine(
         }
     }
 
+    // Zoom manual dari tombol + / - Coolwalk
+    LaunchedEffect(zoomEvent) {
+        val ev = zoomEvent ?: return@LaunchedEffect
+        val map = googleMap ?: return@LaunchedEffect
+        val update = if (ev.second > 0f) GmsCameraUpdateFactory.zoomIn() else GmsCameraUpdateFactory.zoomOut()
+        map.animateCamera(update, 300, null)
+    }
+
     Box(modifier = modifier) {
         AndroidView(
             factory = {
-                mapView.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
+                mapView.addOnLayoutChangeListener { v, _, top, _, bottom, _, _, _, _ ->
                     val h = bottom - top
-                    if (h > 0) {
-                        val topPadding = (h * 0.54f).toInt()
-                        googleMap?.setPadding(0, topPadding, 0, 0)
+                    val w = v.width
+                    if (h > 0 && w > 0) {
+                        val topPadding = (h * 0.44f).toInt()
+                        val rightPadding = (310f * v.resources.displayMetrics.density).toInt().coerceAtMost((w * 0.36f).toInt())
+                        googleMap?.setPadding(0, topPadding, rightPadding, 0)
                     }
                 }
                 mapView.getMapAsync { map ->
@@ -1885,9 +1990,11 @@ private fun GoogleMapsOfficialEngine(
                     }
 
                     val h = mapView.height
-                    if (h > 0) {
-                        val topPadding = (h * 0.54f).toInt()
-                        map.setPadding(0, topPadding, 0, 0)
+                    val w = mapView.width
+                    if (h > 0 && w > 0) {
+                        val topPadding = (h * 0.44f).toInt()
+                        val rightPadding = (310f * mapView.resources.displayMetrics.density).toInt().coerceAtMost((w * 0.36f).toInt())
+                        map.setPadding(0, topPadding, rightPadding, 0)
                     }
 
                     if (hasLocationPermission) {
@@ -1907,8 +2014,9 @@ private fun GoogleMapsOfficialEngine(
                         applyGoogleMapDarkStyle(map)
                     }
 
-                    val startPos = if (userLocation != null) {
-                        GmsLatLng(userLocation.latitude, userLocation.longitude)
+                    val currentLoc = latestUserLocation
+                    val startPos = if (currentLoc != null) {
+                        GmsLatLng(currentLoc.latitude, currentLoc.longitude)
                     } else {
                         GmsLatLng(-6.1754, 106.8272)
                     }
@@ -1920,7 +2028,7 @@ private fun GoogleMapsOfficialEngine(
                         .build()
                     map.moveCamera(GmsCameraUpdateFactory.newCameraPosition(initialCamera))
 
-                    if (userLocation != null && userNavMarker == null) {
+                    if (currentLoc != null && userNavMarker == null) {
                         val iconBmp = createLocationDotBitmap(context)
                         val iconDesc = BitmapDescriptorFactory.fromBitmap(iconBmp)
                         userNavMarker = map.addMarker(
@@ -2085,16 +2193,19 @@ private fun applyGoogleMapDarkStyle(map: GoogleMap) {
 @Composable
 private fun QuickCategoryChip(label: String, onClick: () -> Unit) {
     Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-        shadowElevation = 3.dp,
-        modifier = Modifier.clickable(onClick = onClick),
+        shape = RoundedCornerShape(50),
+        color = Color(0xFF101319).copy(alpha = 0.88f),
+        shadowElevation = 4.dp,
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .clickable(onClick = onClick),
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            color = Color.White,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
         )
     }
 }
@@ -2107,29 +2218,32 @@ private fun FloatingControlIconButton(
     onClick: () -> Unit,
 ) {
     val containerColor = if (isActive) {
-        MaterialTheme.colorScheme.primaryContainer
+        Color(0xFF132E38).copy(alpha = 0.95f)
     } else {
-        MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
+        Color(0xFF0E1117).copy(alpha = 0.90f)
     }
     val contentColor = if (isActive) {
-        MaterialTheme.colorScheme.onPrimaryContainer
+        Color(0xFF18E0FF)
     } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
+        Color.White.copy(alpha = 0.92f)
     }
 
     Surface(
-        modifier = Modifier.size(46.dp),
+        modifier = Modifier.size(42.dp),
         shape = CircleShape,
         color = containerColor,
-        shadowElevation = 5.dp,
-        border = if (isActive) androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
+        shadowElevation = 6.dp,
+        border = androidx.compose.foundation.BorderStroke(
+            width = if (isActive) 1.5.dp else 1.dp,
+            color = if (isActive) Color(0xFF18E0FF).copy(alpha = 0.85f) else Color.White.copy(alpha = 0.10f),
+        ),
     ) {
         IconButton(onClick = onClick) {
             Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
                 tint = contentColor,
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier.size(20.dp),
             )
         }
     }
