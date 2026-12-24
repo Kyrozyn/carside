@@ -160,6 +160,21 @@ private const val ICON_NAV_ARROW = "icon-nav-arrow"
 private const val ICON_LOCATION_DOT = "icon-location-dot"
 private const val ICON_DEST_PIN = "icon-dest-pin"
 
+private enum class AutoMapVisualMode {
+    LIGHT,
+    DARK,
+    SATELLITE,
+}
+
+private fun defaultAutoMapVisualMode(): AutoMapVisualMode {
+    val hour = try {
+        LocalTime.now().hour
+    } catch (_: Exception) {
+        12
+    }
+    return if (hour in 6..17) AutoMapVisualMode.LIGHT else AutoMapVisualMode.DARK
+}
+
 // Style Google Maps dengan lalu lintas (Traffic)
 private val GOOGLE_TRAFFIC_STYLE_JSON = """
 {
@@ -228,9 +243,9 @@ private val GOOGLE_DARK_TRAFFIC_STYLE_JSON = """
     "source": "google-tiles",
     "paint": {
       "raster-brightness-min": 0.0,
-      "raster-brightness-max": 0.35,
-      "raster-contrast": 0.25,
-      "raster-saturation": -0.45
+      "raster-brightness-max": 0.58,
+      "raster-contrast": 0.18,
+      "raster-saturation": -0.25
     }
   }]
 }
@@ -257,9 +272,9 @@ private val GOOGLE_DARK_NO_TRAFFIC_STYLE_JSON = """
     "source": "google-tiles",
     "paint": {
       "raster-brightness-min": 0.0,
-      "raster-brightness-max": 0.35,
-      "raster-contrast": 0.25,
-      "raster-saturation": -0.45
+      "raster-brightness-max": 0.58,
+      "raster-contrast": 0.18,
+      "raster-saturation": -0.25
     }
   }]
 }
@@ -330,7 +345,6 @@ fun AutoMapPane(
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    val isDark = isSystemInDarkTheme()
     val effectiveApiKey = apiKey?.ifBlank { null } ?: remember(context) { GoogleMapsHelper.getApiKey(context) }
 
     // Sesi navigasi terpusat (persisten saat navigasi antar halaman)
@@ -344,9 +358,28 @@ fun AutoMapPane(
     val currentStepIndex = navState.currentStepIndex
     val passedPointIndex = navState.passedPointIndex
 
-    // Map controls & state
+    // Mode tampilan peta otomatis mengikuti jam lokal (06:00–17:59 Terang, 18:00–05:59 Gelap),
+    // dan dapat di-override manual lewat tombol Layers (Terang → Gelap → Satelit).
     var isTrafficEnabled by remember { mutableStateOf(true) }
-    var isSatellite by remember { mutableStateOf(false) }
+    var visualMode by remember { mutableStateOf(defaultAutoMapVisualMode()) }
+    var hasManualVisualOverride by remember { mutableStateOf(false) }
+    LaunchedEffect(hasManualVisualOverride) {
+        if (hasManualVisualOverride) return@LaunchedEffect
+        while (true) {
+            visualMode = defaultAutoMapVisualMode()
+            kotlinx.coroutines.delay(5 * 60_000L)
+        }
+    }
+    val isDark = visualMode == AutoMapVisualMode.DARK
+    val isSatellite = visualMode == AutoMapVisualMode.SATELLITE
+    val cycleVisualMode: () -> Unit = {
+        hasManualVisualOverride = true
+        visualMode = when (visualMode) {
+            AutoMapVisualMode.LIGHT -> AutoMapVisualMode.DARK
+            AutoMapVisualMode.DARK -> AutoMapVisualMode.SATELLITE
+            AutoMapVisualMode.SATELLITE -> AutoMapVisualMode.LIGHT
+        }
+    }
     var recenterTrigger by remember { mutableStateOf(0L) }
     var zoomEvent by remember { mutableStateOf<Pair<Long, Float>?>(null) }
     var isCameraFollowingUser by remember { mutableStateOf(true) }
@@ -849,9 +882,9 @@ fun AutoMapPane(
                 )
                 FloatingControlIconButton(
                     icon = Icons.Default.Layers,
-                    contentDescription = "Tipe Peta",
-                    isActive = isSatellite,
-                    onClick = { isSatellite = !isSatellite },
+                    contentDescription = "Tipe Peta (Terang / Gelap / Satelit)",
+                    isActive = visualMode != AutoMapVisualMode.LIGHT,
+                    onClick = cycleVisualMode,
                 )
             }
         } else {
@@ -885,9 +918,9 @@ fun AutoMapPane(
                 )
                 FloatingControlIconButton(
                     icon = Icons.Default.Layers,
-                    contentDescription = "Tipe Peta",
-                    isActive = isSatellite,
-                    onClick = { isSatellite = !isSatellite },
+                    contentDescription = "Tipe Peta (Terang / Gelap / Satelit)",
+                    isActive = visualMode != AutoMapVisualMode.LIGHT,
+                    onClick = cycleVisualMode,
                 )
             }
         }
