@@ -117,11 +117,20 @@ fun MediaPlayerPanel(
         shadowElevation = 12.dp,
         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.11f)),
     ) {
-        Box(
+        androidx.compose.foundation.layout.BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .clip(RoundedCornerShape(22.dp)),
         ) {
+            val isTight = maxHeight < 185.dp
+            val isVeryTight = maxHeight < 145.dp
+            val cardPadV = if (isVeryTight) 6.dp else if (isTight) 8.dp else 12.dp
+            val cardPadH = if (isTight) 12.dp else 14.dp
+            val thumbSize = if (isVeryTight) 44.dp else if (isTight) 54.dp else 72.dp
+            val playWidth = if (isTight) 58.dp else 68.dp
+            val playHeight = if (isTight) 34.dp else 40.dp
+            val playIconSize = if (isTight) 20.dp else 24.dp
+
             // Ambient teal radial glow di bagian atas kartu (sesuai desain preview)
             Box(
                 modifier = Modifier
@@ -142,7 +151,7 @@ fun MediaPlayerPanel(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .padding(horizontal = cardPadH, vertical = cardPadV),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 // Banner izin akses notifikasi jika belum aktif (kompak agar tidak memotong kontrol bawah)
@@ -155,17 +164,17 @@ fun MediaPlayerPanel(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { onOpenNotificationAccessSettings() },
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(10.dp),
                         color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.92f),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = if (isTight) 4.dp else 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Text(
                                 text = "Aktifkan akses notifikasi",
-                                fontSize = 11.sp,
+                                fontSize = if (isTight) 10.sp else 11.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.onErrorContainer,
                                 modifier = Modifier.weight(1f),
@@ -183,7 +192,7 @@ fun MediaPlayerPanel(
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onError,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                                 )
                             }
                         }
@@ -199,31 +208,31 @@ fun MediaPlayerPanel(
                     ) {
                         Column(
                             modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                            verticalArrangement = Arrangement.spacedBy(1.dp),
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                AppSourceIcon(
-                                    packageName = state.sourcePackageName,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Text(
-                                    text = state.sourceLabel,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = Color.White.copy(alpha = 0.78f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                            if (!isVeryTight) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                ) {
+                                    AppSourceIcon(
+                                        packageName = state.sourcePackageName,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Text(
+                                        text = state.sourceLabel,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = Color.White.copy(alpha = 0.78f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
                             }
-
-                            Spacer(Modifier.height(2.dp))
 
                             Text(
                                 text = state.track.title,
-                                fontSize = 16.sp,
+                                fontSize = if (isTight) 14.sp else 17.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White,
                                 maxLines = 1,
@@ -232,7 +241,7 @@ fun MediaPlayerPanel(
                             if (state.track.artist.isNotBlank()) {
                                 Text(
                                     text = state.track.artist,
-                                    fontSize = 12.sp,
+                                    fontSize = if (isTight) 11.sp else 12.sp,
                                     fontWeight = FontWeight.Normal,
                                     color = Color.White.copy(alpha = 0.68f),
                                     maxLines = 1,
@@ -243,31 +252,31 @@ fun MediaPlayerPanel(
 
                         AlbumArtThumbnail(
                             albumArtUri = state.track.albumArtUri,
-                            modifier = Modifier.size(66.dp),
+                            modifier = Modifier.size(thumbSize),
                         )
                     }
-                } else {
-                    // Tampilan standby saat belum ada sesi media aktif (kompak & anti-terpotong)
+                } else if (!isVeryTight || notificationListenerEnabled) {
+                    // Tampilan standby saat belum ada sesi media aktif
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(12.dp))
                             .clickable { onOpenBluetoothMusic() },
                         color = Color.White.copy(alpha = 0.08f),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                                .padding(horizontal = 10.dp, vertical = if (isTight) 6.dp else 9.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .size(if (isTight) 28.dp else 34.dp)
+                                    .clip(RoundedCornerShape(9.dp))
                                     .background(accentColor.copy(alpha = 0.18f)),
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -275,31 +284,33 @@ fun MediaPlayerPanel(
                                     Icons.Default.BluetoothAudio,
                                     contentDescription = null,
                                     tint = accentColor,
-                                    modifier = Modifier.size(19.dp),
+                                    modifier = Modifier.size(if (isTight) 16.dp else 19.dp),
                                 )
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "Musik Bluetooth",
-                                    fontSize = 14.sp,
+                                    fontSize = if (isTight) 13.sp else 14.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White,
                                     maxLines = 1,
                                 )
-                                Text(
-                                    text = "Putar audio dari HP atau Spotify",
-                                    fontSize = 11.sp,
-                                    color = Color.White.copy(alpha = 0.68f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                                if (!isTight) {
+                                    Text(
+                                        text = "Putar audio dari HP atau Spotify",
+                                        fontSize = 11.sp,
+                                        color = Color.White.copy(alpha = 0.68f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
                             }
                         }
                     }
                 }
 
-                // Lirik singkat (jika tersedia & masih ada ruang)
-                if (lyricsState is LyricsState.Found && state.hasActiveSession) {
+                // Lirik singkat (hanya tampil jika ruang vertikal cukup lega)
+                if (lyricsState is LyricsState.Found && state.hasActiveSession && !isTight) {
                     LyricsDisplay(
                         lyricsState = lyricsState,
                         positionMs = displayPosMs,
@@ -315,7 +326,7 @@ fun MediaPlayerPanel(
                 // Bagian bawah: Progress bar bergelombang (saat ada media) + baris kontrol pemutaran
                 Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (isTight) 2.dp else 4.dp),
                 ) {
                     if (state.hasActiveSession) {
                         val progress = if (state.durationMs > 0L) {
@@ -338,10 +349,10 @@ fun MediaPlayerPanel(
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(18.dp),
+                                .height(if (isTight) 14.dp else 18.dp),
                         )
 
-                        if (state.durationMs > 0L) {
+                        if (state.durationMs > 0L && !isVeryTight) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -376,16 +387,16 @@ fun MediaPlayerPanel(
 
                         Surface(
                             modifier = Modifier
-                                .width(68.dp)
-                                .height(40.dp)
+                                .width(playWidth)
+                                .height(playHeight)
                                 .scale(playScale)
                                 .shadow(
                                     elevation = 10.dp,
-                                    shape = RoundedCornerShape(20.dp),
+                                    shape = RoundedCornerShape(playHeight / 2),
                                     ambientColor = accentColor.copy(alpha = 0.45f),
                                     spotColor = accentColor.copy(alpha = 0.65f),
                                 ),
-                            shape = RoundedCornerShape(20.dp),
+                            shape = RoundedCornerShape(playHeight / 2),
                             color = accentColor,
                         ) {
                             IconButton(
@@ -408,7 +419,7 @@ fun MediaPlayerPanel(
                                         Icon(
                                             Icons.Default.Pause,
                                             contentDescription = "Jeda",
-                                            modifier = Modifier.size(24.dp),
+                                            modifier = Modifier.size(playIconSize),
                                             tint = CoolwalkCyanContent,
                                         )
                                     }
@@ -420,7 +431,7 @@ fun MediaPlayerPanel(
                                         Icon(
                                             Icons.Default.PlayArrow,
                                             contentDescription = "Putar",
-                                            modifier = Modifier.size(24.dp),
+                                            modifier = Modifier.size(playIconSize),
                                             tint = CoolwalkCyanContent,
                                         )
                                     }

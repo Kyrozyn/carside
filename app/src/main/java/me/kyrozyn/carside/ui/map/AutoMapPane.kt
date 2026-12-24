@@ -316,6 +316,7 @@ fun AutoMapPane(
     autoMapEngine: AutoMapEngine = AutoMapEngine.MAPLIBRE,
     autoNavigationManager: AutoNavigationManager? = null,
     onSwitchToMapLibre: () -> Unit = {},
+    rightOverlayWidthDp: androidx.compose.ui.unit.Dp = 316.dp,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -496,20 +497,21 @@ fun AutoMapPane(
             )
         }
 
-        // ── TOP BAR: Search + Kategori Cepat dalam 1 baris (sesuai preview) ──
+        // ── TOP BAR: Search + Kategori Cepat dalam 1 baris (responsif) ──
         if (!isNavigating) {
             Row(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .fillMaxWidth()
-                    .padding(start = 16.dp, top = 12.dp, end = 322.dp),
+                    .padding(start = 12.dp, top = 12.dp, end = rightOverlayWidthDp + 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Surface(
                     modifier = Modifier
-                        .width(235.dp)
-                        .height(44.dp),
+                        .widthIn(min = 140.dp, max = 220.dp)
+                        .weight(1f, fill = false)
+                        .height(42.dp),
                     shape = RoundedCornerShape(14.dp),
                     color = Color(0xFF13171F).copy(alpha = 0.88f),
                     shadowElevation = 6.dp,

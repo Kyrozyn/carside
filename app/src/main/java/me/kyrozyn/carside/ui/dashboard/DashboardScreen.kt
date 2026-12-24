@@ -115,11 +115,18 @@ fun DashboardScreen(
     val hasLyrics = uiState.lyricsState is me.kyrozyn.carside.domain.model.LyricsState.Found ||
         uiState.lyricsState is me.kyrozyn.carside.domain.model.LyricsState.Loading
 
-    Box(
+    androidx.compose.foundation.layout.BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(Color(0xFF080A0E)),
     ) {
+        val isCompactHeight = maxHeight < 430.dp
+        val railWidth = (maxWidth * 0.085f).coerceIn(58.dp, 74.dp)
+        val rightPanelWidth = (maxWidth * 0.34f).coerceIn(248.dp, 332.dp)
+        val cardOuterPad = if (isCompactHeight) 8.dp else 10.dp
+        val mapCornerRadius = if (isCompactHeight) 18.dp else 22.dp
+        val rightOverlayReserved = rightPanelWidth + cardOuterPad * 2
+
         Row(
             modifier = Modifier.fillMaxSize(),
         ) {
@@ -134,6 +141,7 @@ fun DashboardScreen(
                 onShortcutLongPress = onOpenShortcutPicker,
                 onOpenSettings = onOpenSettings,
                 onOpenAppDrawer = onOpenAppDrawer,
+                railWidth = railWidth,
             )
 
             // ── KANVAS UTAMA: Peta Rounded Full-Bleed + Kartu Mengambang Kanan ──
@@ -141,8 +149,8 @@ fun DashboardScreen(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .padding(start = 4.dp, top = 8.dp, end = 8.dp, bottom = 8.dp)
-                    .clip(RoundedCornerShape(22.dp))
+                    .padding(start = 4.dp, top = cardOuterPad, end = cardOuterPad, bottom = cardOuterPad)
+                    .clip(RoundedCornerShape(mapCornerRadius))
                     .background(MaterialTheme.colorScheme.surface),
             ) {
                 var showMapOverride by remember { mutableStateOf(false) }
@@ -171,6 +179,7 @@ fun DashboardScreen(
                         autoNavigationManager = autoNavigationManager,
                         onOpenSettings = onOpenSettings,
                         onSwitchToMapLibre = onSwitchToMapLibre,
+                        rightOverlayWidthDp = rightOverlayReserved,
                         modifier = Modifier.fillMaxSize(),
                     )
                 } else {
@@ -185,6 +194,7 @@ fun DashboardScreen(
                         useOfflineStyle = hasOfflineMaps,
                         locationDotSize = locationDotSize,
                         locationRefreshIntervalMs = locationRefreshIntervalMs,
+                        rightOverlayWidthDp = rightOverlayReserved,
                     )
                 }
 
@@ -193,9 +203,9 @@ fun DashboardScreen(
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
                         .fillMaxHeight()
-                        .width(304.dp)
-                        .padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                        .width(rightPanelWidth)
+                        .padding(cardOuterPad),
+                    verticalArrangement = Arrangement.spacedBy(if (isCompactHeight) 6.dp else 10.dp),
                 ) {
                     CoolwalkTopRightCard(
                         incomingMessage = uiState.incomingMessage,
@@ -209,6 +219,7 @@ fun DashboardScreen(
                         onOpenGarage = onOpenGarage,
                         onOpenInternetRadio = onOpenInternetRadio,
                         onOpenLyricsFullscreen = onOpenLyricsFullscreen,
+                        compact = isCompactHeight,
                     )
 
                     Box(

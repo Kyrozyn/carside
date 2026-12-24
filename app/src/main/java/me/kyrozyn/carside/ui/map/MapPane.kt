@@ -214,6 +214,7 @@ fun MapPane(
     useOfflineStyle: Boolean = false,
     locationDotSize: Float = 60f,
     locationRefreshIntervalMs: Long = 60_000L,
+    rightOverlayWidthDp: androidx.compose.ui.unit.Dp = 316.dp,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -242,6 +243,7 @@ fun MapPane(
     val currentStyle by rememberUpdatedState(mapStyle)
     val latestLocationForFab by rememberUpdatedState(userLocation)
     val latestPermissionForFab by rememberUpdatedState(hasLocationPermission)
+    val latestRightOverlayDp by rememberUpdatedState(rightOverlayWidthDp)
 
     var resumeEpoch by remember { mutableStateOf(0L) }
 
@@ -252,7 +254,7 @@ fun MapPane(
                 val w = v.width
                 if (h > 0 && w > 0) {
                     val topPadding = (h * TOP_PADDING_RATIO).toInt()
-                    val rightPadding = (310f * v.resources.displayMetrics.density).toInt().coerceAtMost((w * 0.36f).toInt())
+                    val rightPadding = (latestRightOverlayDp.value * v.resources.displayMetrics.density).toInt().coerceAtMost((w * 0.42f).toInt())
                     mapState.map?.setPadding(0, topPadding, rightPadding, 0)
                 }
             }
@@ -401,9 +403,9 @@ fun MapPane(
             },
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .padding(start = 62.dp, bottom = 12.dp, end = 316.dp)
+                .padding(start = 66.dp, bottom = 14.dp, end = rightOverlayWidthDp + 8.dp)
                 .widthIn(max = 300.dp)
-                .heightIn(min = 40.dp),
+                .heightIn(min = 38.dp),
             shape = RoundedCornerShape(20.dp),
             containerColor = androidx.compose.ui.graphics.Color(0xFF101319).copy(alpha = 0.92f),
             contentColor = androidx.compose.ui.graphics.Color.White,

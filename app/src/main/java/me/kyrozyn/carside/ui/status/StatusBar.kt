@@ -79,93 +79,107 @@ fun CoolwalkNavigationRail(
     onShortcutLongPress: (Int) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenAppDrawer: () -> Unit,
+    railWidth: androidx.compose.ui.unit.Dp = 70.dp,
     modifier: Modifier = Modifier,
 ) {
     Surface(
         modifier = modifier
-            .width(74.dp)
+            .width(railWidth)
             .fillMaxHeight(),
         color = RailBackground,
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(vertical = 12.dp, horizontal = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween,
-        ) {
-            // Bagian atas: dot hijau + Carside + jam bold
+        androidx.compose.foundation.layout.BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val isCompact = maxHeight < 420.dp
+            val shortcutSize = (maxHeight * 0.10f).coerceIn(32.dp, 44.dp)
+            val shortcutGap = if (isCompact) 6.dp else 12.dp
+            val verticalPad = if (isCompact) 8.dp else 14.dp
+            val clockSp = if (isCompact) 16.sp else 19.sp
+            val bottomBtnSize = if (isCompact) 34.dp else 40.dp
+            val bottomIconSize = if (isCompact) 20.dp else 24.dp
+
             Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(vertical = verticalPad, horizontal = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
             ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                // Bagian atas: dot hijau + Carside + jam bold
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(1.dp),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFF4ADE80)),
-                    )
+                    if (!isCompact) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(5.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF4ADE80)),
+                            )
+                            Text(
+                                text = "Carside",
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = Color.White.copy(alpha = 0.70f),
+                                maxLines = 1,
+                            )
+                        }
+                    }
                     Text(
-                        text = "Carside",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = Color.White.copy(alpha = 0.70f),
+                        text = clockText,
+                        fontSize = clockSp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
                         maxLines = 1,
                     )
                 }
-                Text(
-                    text = clockText,
-                    fontSize = 19.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                    maxLines = 1,
-                )
-            }
 
-            // Bagian tengah: 4 shortcut aplikasi berbentuk lingkaran
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                repeat(4) { index ->
-                    RailShortcutIcon(
-                        packageName = shortcuts.getOrNull(index),
-                        onClick = { onShortcutClick(index) },
-                        onLongClick = { onShortcutLongPress(index) },
-                    )
+                // Bagian tengah: 4 shortcut aplikasi berbentuk lingkaran (ukuran adaptif)
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(shortcutGap),
+                ) {
+                    repeat(4) { index ->
+                        RailShortcutIcon(
+                            packageName = shortcuts.getOrNull(index),
+                            iconSize = shortcutSize,
+                            onClick = { onShortcutClick(index) },
+                            onLongClick = { onShortcutLongPress(index) },
+                        )
+                    }
                 }
-            }
 
-            // Bagian bawah: ikon bersih Pengaturan & App Drawer (9-dot grid)
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                IconButton(
-                    onClick = onOpenSettings,
-                    modifier = Modifier.size(38.dp),
+                // Bagian bawah: ikon bersih Pengaturan & App Drawer (9-dot grid)
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(if (isCompact) 4.dp else 8.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Settings,
-                        contentDescription = "Pengaturan",
-                        tint = Color.White.copy(alpha = 0.85f),
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-                IconButton(
-                    onClick = onOpenAppDrawer,
-                    modifier = Modifier.size(40.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Apps,
-                        contentDescription = "Semua Aplikasi",
-                        tint = Color.White.copy(alpha = 0.92f),
-                        modifier = Modifier.size(24.dp),
-                    )
+                    IconButton(
+                        onClick = onOpenSettings,
+                        modifier = Modifier.size(bottomBtnSize),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Settings,
+                            contentDescription = "Pengaturan",
+                            tint = Color.White.copy(alpha = 0.85f),
+                            modifier = Modifier.size(bottomIconSize),
+                        )
+                    }
+                    IconButton(
+                        onClick = onOpenAppDrawer,
+                        modifier = Modifier.size(bottomBtnSize),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Apps,
+                            contentDescription = "Semua Aplikasi",
+                            tint = Color.White.copy(alpha = 0.92f),
+                            modifier = Modifier.size(bottomIconSize + 2.dp),
+                        )
+                    }
                 }
             }
         }
@@ -176,6 +190,7 @@ fun CoolwalkNavigationRail(
 @OptIn(ExperimentalFoundationApi::class)
 private fun RailShortcutIcon(
     packageName: String?,
+    iconSize: androidx.compose.ui.unit.Dp = 42.dp,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
@@ -193,7 +208,7 @@ private fun RailShortcutIcon(
         color = if (appIcon != null) Color.White.copy(alpha = 0.96f) else Color.White.copy(alpha = 0.10f),
         shadowElevation = 4.dp,
         modifier = Modifier
-            .size(44.dp)
+            .size(iconSize)
             .clip(CircleShape)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
@@ -206,7 +221,7 @@ private fun RailShortcutIcon(
                     bitmap = appIcon,
                     contentDescription = null,
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(iconSize * 0.80f)
                         .clip(CircleShape),
                     contentScale = ContentScale.Crop,
                 )
@@ -215,7 +230,7 @@ private fun RailShortcutIcon(
                     imageVector = Icons.Default.Apps,
                     contentDescription = "Pilih aplikasi shortcut",
                     tint = Color.White.copy(alpha = 0.48f),
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(iconSize * 0.48f),
                 )
             }
         }
@@ -223,10 +238,9 @@ private fun RailShortcutIcon(
 }
 
 /**
- * Kartu kanan atas sesuai preview Carside Coolwalk:
+ * Kartu kanan atas responsif sesuai ukuran layar headunit:
  * - Jika ada notifikasi pesan masuk -> tampilkan kartu pesan.
- * - Jika tidak ada pesan -> tampilkan GPS SPEED besar, cuaca dengan ikon di kanan,
- *   divider halus, pill kompas, serta tombol berlabel Garage & Radio (+ Lirik jika ada).
+ * - Jika tidak ada pesan -> tampilkan GPS SPEED, cuaca, kompas, serta tombol Garage & Radio (+ Lirik).
  */
 @Composable
 fun CoolwalkTopRightCard(
@@ -241,11 +255,12 @@ fun CoolwalkTopRightCard(
     onOpenGarage: () -> Unit,
     onOpenInternetRadio: () -> Unit,
     onOpenLyricsFullscreen: () -> Unit,
+    compact: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(if (compact) 18.dp else 22.dp),
         color = CardDarkBackground.copy(alpha = 0.91f),
         shadowElevation = 12.dp,
         border = BorderStroke(1.dp, CardBorderColor),
@@ -267,6 +282,7 @@ fun CoolwalkTopRightCard(
                     compass = compass,
                     weather = weather,
                     hasLyrics = hasLyrics,
+                    compact = compact,
                     onWeatherClick = onWeatherClick,
                     onOpenGarage = onOpenGarage,
                     onOpenInternetRadio = onOpenInternetRadio,
@@ -411,6 +427,7 @@ private fun DrivingInfoCardContent(
     compass: CompassHeading,
     weather: WeatherUi,
     hasLyrics: Boolean,
+    compact: Boolean,
     onWeatherClick: () -> Unit,
     onOpenGarage: () -> Unit,
     onOpenInternetRadio: () -> Unit,
@@ -423,8 +440,11 @@ private fun DrivingInfoCardContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(
+                horizontal = if (compact) 12.dp else 15.dp,
+                vertical = if (compact) 8.dp else 12.dp,
+            ),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp),
     ) {
         // Baris atas: GPS SPEED besar di kiri + Cuaca & ikon di kanan
         Row(
@@ -446,17 +466,17 @@ private fun DrivingInfoCardContent(
                 ) {
                     Text(
                         text = if (kmh != null) "${kmh.toInt()}" else "0",
-                        fontSize = 30.sp,
+                        fontSize = if (compact) 26.sp else 34.sp,
                         fontWeight = FontWeight.Bold,
                         color = speedColor,
-                        lineHeight = 30.sp,
+                        lineHeight = if (compact) 26.sp else 34.sp,
                     )
                     Text(
                         text = "km/h",
-                        fontSize = 12.sp,
+                        fontSize = if (compact) 11.sp else 13.sp,
                         fontWeight = FontWeight.Medium,
                         color = if (overLimit) Color(0xFFFF8A80) else Color.White.copy(alpha = 0.72f),
-                        modifier = Modifier.padding(bottom = 4.dp),
+                        modifier = Modifier.padding(bottom = if (compact) 3.dp else 5.dp),
                     )
                 }
             }
@@ -483,7 +503,7 @@ private fun DrivingInfoCardContent(
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
                         text = tempText,
-                        fontSize = 16.sp,
+                        fontSize = if (compact) 15.sp else 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
                     )
@@ -495,7 +515,7 @@ private fun DrivingInfoCardContent(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Text(text = emoji, fontSize = 24.sp)
+                Text(text = emoji, fontSize = if (compact) 22.sp else 26.sp)
             }
         }
 
@@ -510,13 +530,13 @@ private fun DrivingInfoCardContent(
             Surface(
                 modifier = Modifier
                     .weight(1f)
-                    .height(32.dp),
+                    .height(if (compact) 30.dp else 34.dp),
                 shape = RoundedCornerShape(50),
                 color = PillDarkTint,
                 border = BorderStroke(1.dp, Color.White.copy(alpha = 0.07f)),
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 10.dp),
+                    modifier = Modifier.padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
                 ) {
@@ -524,9 +544,9 @@ private fun DrivingInfoCardContent(
                         imageVector = Icons.Outlined.Explore,
                         contentDescription = null,
                         tint = Color.White.copy(alpha = 0.78f),
-                        modifier = Modifier.size(15.dp),
+                        modifier = Modifier.size(14.dp),
                     )
-                    Spacer(Modifier.width(5.dp))
+                    Spacer(Modifier.width(4.dp))
                     Text(
                         text = "${compass.cardinal} • ${compass.degrees.toInt()}°",
                         fontSize = 11.sp,
@@ -538,10 +558,10 @@ private fun DrivingInfoCardContent(
                 }
             }
 
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(6.dp))
 
             Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (hasLyrics) {
@@ -549,6 +569,7 @@ private fun DrivingInfoCardContent(
                         icon = Icons.Default.MusicNote,
                         label = "Lirik",
                         tint = Color(0xFF2CE8FF),
+                        showLabel = !compact,
                         onClick = onOpenLyricsFullscreen,
                     )
                 }
@@ -556,12 +577,14 @@ private fun DrivingInfoCardContent(
                     icon = Icons.Default.LocalGasStation,
                     label = "Garage",
                     tint = Color.White.copy(alpha = 0.85f),
+                    showLabel = !compact,
                     onClick = onOpenGarage,
                 )
                 MiniLabeledAction(
                     icon = Icons.Default.Podcasts,
                     label = "Radio",
                     tint = Color.White.copy(alpha = 0.85f),
+                    showLabel = !compact,
                     onClick = onOpenInternetRadio,
                 )
             }
@@ -574,13 +597,14 @@ private fun MiniLabeledAction(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
     tint: Color,
+    showLabel: Boolean = true,
     onClick: () -> Unit,
 ) {
     Column(
         modifier = Modifier
             .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 2.dp),
+            .padding(horizontal = 2.dp, vertical = 1.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
@@ -598,12 +622,14 @@ private fun MiniLabeledAction(
                 modifier = Modifier.size(16.dp),
             )
         }
-        Text(
-            text = label,
-            fontSize = 9.sp,
-            color = Color.White.copy(alpha = 0.65f),
-            maxLines = 1,
-        )
+        if (showLabel) {
+            Text(
+                text = label,
+                fontSize = 9.sp,
+                color = Color.White.copy(alpha = 0.65f),
+                maxLines = 1,
+            )
+        }
     }
 }
 
