@@ -378,13 +378,21 @@ fun AutoMapPane(
         } else null
     }
 
+    var isRerouting by remember { mutableStateOf(false) }
+
     // Sinkronkan progres titik polyline & step secara otomatis ketika posisi GPS maju,
     // hentikan navigasi bila sudah sampai di tujuan (< 20m), serta reroute bila keluar jalur (> 85m).
+    // PENTING: Panggilan jaringan reroute dijalankan di coroutineScope terpisah agar tidak ter-cancel
+    // saat LaunchedEffect restart karena update userLocation tiap 1 detik.
     LaunchedEffect(isNavigating, activeRoute, userLocation, routeProgress) {
         val progress = routeProgress ?: return@LaunchedEffect
         val route = activeRoute ?: return@LaunchedEffect
         if (userLocation != null) {
-            if (progress.remainingDistanceMeters < 20.0 && (progress.segmentIndex > 0 || route.distanceMeters <= 40L)) {
+            if (
+                progress.remainingDistanceMeters < 20.0 &&
+                progress.offRouteDistanceMeters < 35.0 &&
+                (progress.segmentIndex > 0 || route.distanceMeters <= 40L)
+            ) {
                 android.widget.Toast.makeText(context, "Anda telah tiba di tujuan", android.widget.Toast.LENGTH_SHORT).show()
                 autoNavigationManager?.stopNavigation()
                 return@LaunchedEffect
@@ -394,20 +402,31 @@ fun AutoMapPane(
                 stepIndex = progress.stepIndex,
             )
             val now = System.currentTimeMillis()
+            val destPlace = selectedPlace
             if (
                 progress.offRouteDistanceMeters > 85.0 &&
-                selectedPlace != null &&
-                now - lastRerouteAtMs > 15_000L &&
-                !isCalculatingRoute
+                destPlace != null &&
+                now - lastRerouteAtMs > 12_000L &&
+                !isCalculatingRoute &&
+                !isRerouting
             ) {
                 lastRerouteAtMs = now
-                val newRoutes = GoogleMapsHelper.getRoutes(
-                    GmsLatLng(userLocation.latitude, userLocation.longitude),
-                    selectedPlace.latLng,
-                    effectiveApiKey,
-                )
-                if (newRoutes.isNotEmpty()) {
-                    autoNavigationManager?.updateReroutedNavigation(newRoutes)
+                isRerouting = true
+                val origin = GmsLatLng(userLocation.latitude, userLocation.longitude)
+                coroutineScope.launch {
+                    try {
+                        AppLogger.i("AutoNav", "Keluar jalur (${progress.offRouteDistanceMeters.toInt()}m), menghitung rute ulang...")
+                        val newRoutes = GoogleMapsHelper.getRoutes(
+                            origin,
+                            destPlace.latLng,
+                            effectiveApiKey,
+                        )
+                        if (newRoutes.isNotEmpty()) {
+                            autoNavigationManager?.updateReroutedNavigation(newRoutes)
+                        }
+                    } finally {
+                        isRerouting = false
+                    }
                 }
             }
         }
@@ -429,11 +448,35 @@ fun AutoMapPane(
         }
     }
 
-    // Hitung arah hadap kendaraan (heading) yang efektif
-    val effectiveBearing = remember(isNavigating, activeRoute, routeProgress, bearing) {
+    // Snap-to-road: saat kendaraan berada di jalur (< 25m dari polyline), kunci posisi visual panah
+    // ke titik proyeksi di atas garis biru agar mulus seperti Google Maps.
+    val snappedUserLocation = remember(isNavigating, userLocation, routeProgress) {
+        val loc = userLocation ?: return@remember null
+        val progress = routeProgress
+        if (isNavigating && progress != null && progress.offRouteDistanceMeters < 25.0) {
+            val snapped = progress.remainingPoints.firstOrNull()
+            if (snapped != null) {
+                loc.copy(latitude = snapped.latitude, longitude = snapped.longitude)
+            } else loc
+        } else {
+            loc
+        }
+    }
+
+    // Hitung arah hadap kendaraan (heading) yang efektif:
+    // Saat navigasi & mobil pelan/diam di atas jalur, hadapkan ke arah jalan di depan (routeHeading)
+    // seperti Google Maps; saat melaju (>= 2 m/s), ikuti heading GPS aktual.
+    val effectiveBearing = remember(isNavigating, activeRoute, routeProgress, userLocation, bearing) {
         if (isNavigating && activeRoute != null) {
             val routeHeading = routeProgress?.segmentBearing ?: calculateInitialRouteBearing(activeRoute.points)
-            if (bearing > 0f) bearing else routeHeading
+            val speedMps = userLocation?.speedMps ?: 0f
+            val gpsBearing = userLocation?.bearingDegrees
+            val onRoute = (routeProgress?.offRouteDistanceMeters ?: 0.0) < 35.0
+            when {
+                speedMps >= 2.0f && gpsBearing != null -> gpsBearing
+                onRoute -> routeHeading
+                else -> bearing
+            }
         } else {
             bearing
         }
@@ -448,7 +491,7 @@ fun AutoMapPane(
         if (autoMapEngine == AutoMapEngine.GOOGLE_MAPS_OFFICIAL) {
             GoogleMapsOfficialEngine(
                 hasLocationPermission = hasLocationPermission,
-                userLocation = userLocation,
+                userLocation = snappedUserLocation,
                 bearing = bearing,
                 effectiveBearing = effectiveBearing,
                 isNavigating = isNavigating,
@@ -474,7 +517,7 @@ fun AutoMapPane(
         } else {
             MapLibreEngine(
                 hasLocationPermission = hasLocationPermission,
-                userLocation = userLocation,
+                userLocation = snappedUserLocation,
                 bearing = bearing,
                 effectiveBearing = effectiveBearing,
                 isNavigating = isNavigating,
@@ -1479,13 +1522,14 @@ private fun MapLibreEngine(
                 route.points.firstOrNull() ?: GmsLatLng(-6.1754, 106.8272)
             }
 
+            val navZoom = map.cameraPosition.zoom.coerceIn(16.0, 19.0)
             val cameraPosition = MlCameraPosition.Builder()
                 .target(MlLatLng(navTarget.latitude, navTarget.longitude))
-                .zoom(18.0)
+                .zoom(navZoom)
                 .bearing(effectiveBearing.toDouble())
                 .tilt(50.0)
                 .build()
-            map.animateCamera(MlCameraUpdateFactory.newCameraPosition(cameraPosition), 1000)
+            map.animateCamera(MlCameraUpdateFactory.newCameraPosition(cameraPosition), 750)
             onCameraCenterChanged(navTarget)
         }
     }
@@ -1819,6 +1863,9 @@ private fun GoogleMapsOfficialEngine(
 
     var lastCameraBearing by remember { mutableStateOf(0f) }
     var lastCameraLatLng by remember { mutableStateOf<GmsLatLng?>(null) }
+    var lastMarkerWasNavigating by remember { mutableStateOf<Boolean?>(null) }
+    val cachedNavArrowBitmap = remember(context) { createNavArrowBitmap(context) }
+    val cachedLocationDotBitmap = remember(context) { createLocationDotBitmap(context) }
 
     // Kamera & penanda lokasi mengikuti lokasi & rute pada Google Maps SDK
     LaunchedEffect(googleMap, userLocation, isNavigating, activeRoute, currentStepIndex, bearing, effectiveBearing, isCameraFollowingUser, resumeEpoch) {
@@ -1858,36 +1905,40 @@ private fun GoogleMapsOfficialEngine(
                             .bearing(targetBearing)
                             .tilt(if (targetBearing > 0f) 25f else 0f)
                             .build()
-                        map.animateCamera(GmsCameraUpdateFactory.newCameraPosition(cameraPosition), 800, null)
+                        map.animateCamera(GmsCameraUpdateFactory.newCameraPosition(cameraPosition), 750, null)
                         onCameraCenterChanged(latLng)
                     }
                 }
             } else if (isNavigating && activeRoute != null && navTarget != null) {
+                val navZoom = map.cameraPosition.zoom.coerceIn(16.0f, 19.0f)
                 val cameraPosition = GmsCameraPosition.Builder()
                     .target(navTarget)
-                    .zoom(18.5f)
+                    .zoom(navZoom)
                     .bearing(effectiveBearing)
                     .tilt(55f)
                     .build()
-                map.animateCamera(GmsCameraUpdateFactory.newCameraPosition(cameraPosition), 1000, null)
+                map.animateCamera(GmsCameraUpdateFactory.newCameraPosition(cameraPosition), 750, null)
                 onCameraCenterChanged(navTarget)
             }
         }
 
         // Tampilkan / perbarui marker posisi pengguna (panah saat navigasi, titik biru saat standby/awal masuk).
-        // Saat resumeEpoch berubah (headunit bangun dari sleep), buat ulang marker agar pasti tergambar di surface baru.
+        // Bitmap di-cache agar tidak terjadi alokasi ulang & kedip tiap detik.
         if (navTarget != null) {
-            val iconBmp = if (isNavigating) createNavArrowBitmap(context) else createLocationDotBitmap(context)
-            val iconDesc = BitmapDescriptorFactory.fromBitmap(iconBmp)
             val rot = if (isNavigating) effectiveBearing else 0f
             val needsRecreate = lastMarkerResumeEpoch != resumeEpoch
             if (needsRecreate) {
                 userNavMarker?.remove()
                 userNavMarker = null
                 lastMarkerResumeEpoch = resumeEpoch
+                lastMarkerWasNavigating = null
             }
             val existing = userNavMarker
             if (existing == null) {
+                val iconDesc = BitmapDescriptorFactory.fromBitmap(
+                    if (isNavigating) cachedNavArrowBitmap else cachedLocationDotBitmap,
+                )
+                lastMarkerWasNavigating = isNavigating
                 userNavMarker = map.addMarker(
                     GmsMarkerOptions()
                         .position(navTarget)
@@ -1899,13 +1950,21 @@ private fun GoogleMapsOfficialEngine(
                 )
             } else {
                 existing.position = navTarget
-                existing.setIcon(iconDesc)
+                if (lastMarkerWasNavigating != isNavigating) {
+                    existing.setIcon(
+                        BitmapDescriptorFactory.fromBitmap(
+                            if (isNavigating) cachedNavArrowBitmap else cachedLocationDotBitmap,
+                        ),
+                    )
+                    lastMarkerWasNavigating = isNavigating
+                }
                 existing.rotation = rot
                 existing.isVisible = true
             }
         } else {
             userNavMarker?.remove()
             userNavMarker = null
+            lastMarkerWasNavigating = null
         }
     }
 
