@@ -233,13 +233,17 @@ fun MapPane(
     val latestLocationForFab by rememberUpdatedState(userLocation)
     val latestPermissionForFab by rememberUpdatedState(hasLocationPermission)
 
+    var resumeEpoch by remember { mutableStateOf(0L) }
+
     val mapView = remember(context) {
         MapView(context).apply {
             addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
                 val h = v.height
-                if (h > 0) {
+                val w = v.width
+                if (h > 0 && w > 0) {
                     val topPadding = (h * TOP_PADDING_RATIO).toInt()
-                    mapState.map?.setPadding(0, topPadding, 0, 0)
+                    val rightPadding = (310f * v.resources.displayMetrics.density).toInt().coerceAtMost((w * 0.36f).toInt())
+                    mapState.map?.setPadding(0, topPadding, rightPadding, 0)
                 }
             }
         }
@@ -254,7 +258,10 @@ fun MapPane(
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_START   -> mapView.onStart()
-                Lifecycle.Event.ON_RESUME  -> mapView.onResume()
+                Lifecycle.Event.ON_RESUME  -> {
+                    mapView.onResume()
+                    resumeEpoch++
+                }
                 Lifecycle.Event.ON_PAUSE   -> mapView.onPause()
                 Lifecycle.Event.ON_STOP    -> mapView.onStop()
                 Lifecycle.Event.ON_DESTROY -> mapView.onDestroy()
@@ -263,6 +270,12 @@ fun MapPane(
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         mapView.onCreate(null)
+        if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            mapView.onStart()
+        }
+        if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            mapView.onResume()
+        }
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
             mapView.onDestroy()
@@ -279,23 +292,25 @@ fun MapPane(
                 isAttributionEnabled = false
             }
             val h = mapView.height
-            if (h > 0) {
+            val w = mapView.width
+            if (h > 0 && w > 0) {
                 val topPadding = (h * TOP_PADDING_RATIO).toInt()
-                map.setPadding(0, topPadding, 0, 0)
+                val rightPadding = (310f * mapView.resources.displayMetrics.density).toInt().coerceAtMost((w * 0.36f).toInt())
+                map.setPadding(0, topPadding, rightPadding, 0)
             }
             loadMapStyle(map, mapStyle, mapState, context, useOfflineStyle, locationDotBitmap)
         }
     }
 
-    // Ganti style saat mode berubah
-    LaunchedEffect(mapStyle, locationDotBitmap) {
+    // Ganti style saat mode berubah atau saat headunit bangun dari sleep (resumeEpoch)
+    LaunchedEffect(mapStyle, locationDotBitmap, resumeEpoch) {
         val map = mapState.map ?: return@LaunchedEffect
         mapState.styleLoaded = false
         loadMapStyle(map, mapStyle, mapState, context, useOfflineStyle, locationDotBitmap)
     }
 
     // Update lokasi + bearing
-    LaunchedEffect(userLocation, bearing, hasLocationPermission, mapState.styleLoaded) {
+    LaunchedEffect(userLocation, bearing, hasLocationPermission, mapState.styleLoaded, resumeEpoch) {
         val map = mapState.map ?: return@LaunchedEffect
         if (!hasLocationPermission || userLocation == null) return@LaunchedEffect
 
@@ -375,16 +390,18 @@ fun MapPane(
                 }
             },
             modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 8.dp, end = 64.dp)
-                .widthIn(max = 320.dp)
+                .align(Alignment.BottomStart)
+                .padding(start = 62.dp, bottom = 12.dp, end = 316.dp)
+                .widthIn(max = 300.dp)
                 .heightIn(min = 40.dp),
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            shape = RoundedCornerShape(20.dp),
+            containerColor = androidx.compose.ui.graphics.Color(0xFF101319).copy(alpha = 0.92f),
+            contentColor = androidx.compose.ui.graphics.Color.White,
             icon = {
                 Icon(
                     Icons.Default.Place,
                     contentDescription = null,
+                    tint = androidx.compose.ui.graphics.Color(0xFF18E0FF),
                     modifier = Modifier.size(18.dp),
                 )
             },
@@ -427,7 +444,7 @@ fun MapPane(
                             )
                             Spacer(Modifier.height(8.dp))
                             Text(
-                                text = "Mencari alamat dari lokasi saat iniΓÇª",
+                                text = "Mencari alamat dari lokasi saat ini…",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -451,19 +468,19 @@ fun MapPane(
             }
         }
 
-        // Kontrol peta di kanan bawah
+        // Kontrol peta di kiri atas (bebas dari kartu Coolwalk di sisi kanan)
         Column(
             modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = 14.dp, bottom = 16.dp),
+                .align(Alignment.TopStart)
+                .padding(start = 10.dp, top = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
-            horizontalAlignment = Alignment.End,
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (onNavigationClick != null) {
                 MapControlButton(
                     icon = Icons.Default.Navigation,
                     contentDescription = "Kembali ke navigasi",
-                    tintOverride = MaterialTheme.colorScheme.primary,
+                    tintOverride = androidx.compose.ui.graphics.Color(0xFF18E0FF),
                     onClick = onNavigationClick,
                 )
             }
@@ -481,19 +498,9 @@ fun MapPane(
                 },
             )
             MapControlButton(
-                icon = Icons.Default.Add,
-                contentDescription = "Perbesar",
-                onClick = { mapState.map?.animateCamera(CameraUpdateFactory.zoomIn()) },
-            )
-            MapControlButton(
-                icon = Icons.Default.Remove,
-                contentDescription = "Perkecil",
-                onClick = { mapState.map?.animateCamera(CameraUpdateFactory.zoomOut()) },
-            )
-            MapControlButton(
                 icon = Icons.Default.MyLocation,
                 contentDescription = "Lokasi saya",
-                tintOverride = MaterialTheme.colorScheme.primary,
+                tintOverride = androidx.compose.ui.graphics.Color(0xFF18E0FF),
                 onClick = {
                     userLocation?.let { loc ->
                         mapState.map?.let { map ->
@@ -515,6 +522,50 @@ fun MapPane(
                     }
                 },
             )
+        }
+
+        // Kontrol Zoom + / - di kiri bawah ala Android Auto Coolwalk
+        Surface(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = 10.dp, bottom = 12.dp),
+            shape = RoundedCornerShape(21.dp),
+            color = androidx.compose.ui.graphics.Color(0xFF0E1117).copy(alpha = 0.92f),
+            shadowElevation = 6.dp,
+            border = androidx.compose.foundation.BorderStroke(
+                1.dp,
+                androidx.compose.ui.graphics.Color.White.copy(alpha = 0.10f),
+            ),
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                IconButton(
+                    onClick = { mapState.map?.animateCamera(CameraUpdateFactory.zoomIn()) },
+                    modifier = Modifier.size(42.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = "Perbesar",
+                        tint = androidx.compose.ui.graphics.Color.White,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(width = 24.dp, height = 1.dp)
+                        .background(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.14f)),
+                )
+                IconButton(
+                    onClick = { mapState.map?.animateCamera(CameraUpdateFactory.zoomOut()) },
+                    modifier = Modifier.size(42.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Remove,
+                        contentDescription = "Perkecil",
+                        tint = androidx.compose.ui.graphics.Color.White,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
         }
     }
 }
@@ -709,16 +760,30 @@ private fun MapLayerSwitchButton(currentStyle: MapStyle, onClick: () -> Unit) {
         MapStyle.OSM -> "OpenStreetMap"
         MapStyle.OSM_DARK -> "OpenStreetMap dark"
     }
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(32.dp))
-            .background(
-                if (isGoogle) MaterialTheme.colorScheme.primary.copy(alpha = 0.92f)
-                else MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-            ),
-        contentAlignment = Alignment.Center,
+    val bgColor = if (isGoogle) {
+        androidx.compose.ui.graphics.Color(0xFF132E38).copy(alpha = 0.95f)
+    } else {
+        androidx.compose.ui.graphics.Color(0xFF0E1117).copy(alpha = 0.92f)
+    }
+    val contentTint = if (isGoogle) {
+        androidx.compose.ui.graphics.Color(0xFF18E0FF)
+    } else {
+        androidx.compose.ui.graphics.Color.White.copy(alpha = 0.92f)
+    }
+    val borderColor = if (isGoogle) {
+        androidx.compose.ui.graphics.Color(0xFF18E0FF).copy(alpha = 0.85f)
+    } else {
+        androidx.compose.ui.graphics.Color.White.copy(alpha = 0.10f)
+    }
+
+    Surface(
+        modifier = Modifier.size(44.dp),
+        shape = RoundedCornerShape(50),
+        color = bgColor,
+        shadowElevation = 6.dp,
+        border = androidx.compose.foundation.BorderStroke(if (isGoogle) 1.5.dp else 1.dp, borderColor),
     ) {
-        IconButton(onClick = onClick, modifier = Modifier.size(44.dp)) {
+        IconButton(onClick = onClick, modifier = Modifier.fillMaxSize()) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
@@ -726,17 +791,15 @@ private fun MapLayerSwitchButton(currentStyle: MapStyle, onClick: () -> Unit) {
                 Icon(
                     imageVector = Icons.Default.Layers,
                     contentDescription = desc,
-                    tint = if (isGoogle) MaterialTheme.colorScheme.onPrimary
-                    else MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(18.dp),
+                    tint = contentTint,
+                    modifier = Modifier.size(16.dp),
                 )
                 Text(
                     text = label,
                     fontSize = labelSp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
-                    color = if (isGoogle) MaterialTheme.colorScheme.onPrimary
-                    else MaterialTheme.colorScheme.onSurface,
+                    color = contentTint,
                 )
             }
         }
@@ -748,17 +811,20 @@ private fun MapControlButton(
     icon: ImageVector,
     contentDescription: String,
     onClick: () -> Unit,
-    tintOverride: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface,
+    tintOverride: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.White,
 ) {
-    Box(
-        modifier = Modifier
-            .size(44.dp)
-            .clip(RoundedCornerShape(32.dp))
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)),
-        contentAlignment = Alignment.Center,
+    Surface(
+        modifier = Modifier.size(44.dp),
+        shape = RoundedCornerShape(50),
+        color = androidx.compose.ui.graphics.Color(0xFF0E1117).copy(alpha = 0.92f),
+        shadowElevation = 6.dp,
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            androidx.compose.ui.graphics.Color.White.copy(alpha = 0.10f),
+        ),
     ) {
         IconButton(onClick = onClick, modifier = Modifier.fillMaxSize()) {
-            Icon(icon, contentDescription, tint = tintOverride, modifier = Modifier.size(22.dp))
+            Icon(icon, contentDescription, tint = tintOverride, modifier = Modifier.size(21.dp))
         }
     }
 }
