@@ -17,11 +17,22 @@ class SoftSpeedTonePlayer(context: Context) {
 
     private val appContext = context.applicationContext
     private val mainHandler = Handler(Looper.getMainLooper())
+    private var activePlayer: MediaPlayer? = null
 
     fun play() {
         mainHandler.post {
-            runCatching {
-                val mp = MediaPlayer()
+            activePlayer?.let { prev ->
+                runCatching { if (prev.isPlaying) prev.stop() }
+                runCatching { prev.release() }
+            }
+            activePlayer = null
+            val mp = try {
+                MediaPlayer()
+            } catch (_: Throwable) {
+                return@post
+            }
+            activePlayer = mp
+            try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                     mp.setAudioAttributes(mediaPlaybackAudioAttributes())
                 } else {
@@ -34,13 +45,18 @@ class SoftSpeedTonePlayer(context: Context) {
                 mp.prepare()
                 mp.setVolume(0.95f, 0.95f)
                 mp.setOnCompletionListener { player ->
-                    player.release()
+                    if (activePlayer === player) activePlayer = null
+                    runCatching { player.release() }
                 }
                 mp.setOnErrorListener { player, _, _ ->
-                    player.release()
+                    if (activePlayer === player) activePlayer = null
+                    runCatching { player.release() }
                     true
                 }
                 mp.start()
+            } catch (_: Throwable) {
+                runCatching { mp.release() }
+                if (activePlayer === mp) activePlayer = null
             }
         }
     }

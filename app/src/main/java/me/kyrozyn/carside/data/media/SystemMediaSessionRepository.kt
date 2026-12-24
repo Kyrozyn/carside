@@ -17,6 +17,7 @@ import android.os.Looper
 import android.os.SystemClock
 import java.io.File
 import java.io.FileOutputStream
+import java.util.concurrent.Executors
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,6 +34,7 @@ class SystemMediaSessionRepository(
 
     private val appContext = context.applicationContext
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val artIoExecutor = Executors.newSingleThreadExecutor()
     private val sessionManager =
         appContext.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
     private val listenerComponent =
@@ -43,6 +45,11 @@ class SystemMediaSessionRepository(
     override val playbackState: StateFlow<MediaPlaybackState> = _playbackState.asStateFlow()
 
     private var bound: SessionMediaController? = null
+    private var activeSessionsListenerRegistered = false
+    private var lastArtSignature: String? = null
+    private var pendingArtSignature: String? = null
+    private var lastArtUri: String? = null
+    private var artSlotToggle: Int = 0
 
     private val sessionCallback = object : SessionMediaController.Callback() {
         override fun onMetadataChanged(metadata: MediaMetadata?) = pushState()
@@ -64,24 +71,47 @@ class SystemMediaSessionRepository(
         }
 
     init {
+        artIoExecutor.execute {
+            runCatching {
+                appContext.cacheDir
+                    .listFiles { f ->
+                        f.name.startsWith("carside_now_playing_art_") && f.name.endsWith(".jpg")
+                    }
+                    ?.forEach { it.delete() }
+            }
+        }
         MediaSessionBridge.onNotificationListenerConnected = {
-            mainHandler.post { refreshActiveSessions() }
+            mainHandler.post {
+                ensureActiveSessionsListenerRegistered()
+                refreshActiveSessions()
+            }
         }
         MediaSessionBridge.onMediaHintUpdated = {
             mainHandler.post { if (bound != null) pushState() }
         }
-        try {
-            sessionManager.addOnActiveSessionsChangedListener(activeSessionsListener, listenerComponent)
-        } catch (_: SecurityException) {
+        ensureActiveSessionsListenerRegistered()
+        if (!activeSessionsListenerRegistered) {
             _playbackState.value = idleState(noAccess = true)
         }
         mainHandler.post { refreshActiveSessions() }
     }
 
+    private fun ensureActiveSessionsListenerRegistered() {
+        if (activeSessionsListenerRegistered) return
+        try {
+            sessionManager.addOnActiveSessionsChangedListener(activeSessionsListener, listenerComponent)
+            activeSessionsListenerRegistered = true
+        } catch (_: SecurityException) {
+            activeSessionsListenerRegistered = false
+        }
+    }
+
     override fun refreshActiveSessions() {
+        ensureActiveSessionsListenerRegistered()
         val controllers = try {
             sessionManager.getActiveSessions(listenerComponent)
         } catch (_: SecurityException) {
+            activeSessionsListenerRegistered = false
             _playbackState.value = idleState(noAccess = true)
             return
         }
@@ -287,12 +317,13 @@ class SystemMediaSessionRepository(
             notifHint?.subtitle,
         ).orEmpty()
 
+        val trackKey = "${mc.packageName}|$title|$artist"
         val notifArt = MediaNotificationHints.get(mc.packageName)?.artUri
-        val artUri = artworkFromDescription(fromQueue)
-            ?: artworkFromDescription(fromMetaDesc)
+        val artUri = artworkFromDescription(fromQueue, trackKey)
+            ?: artworkFromDescription(fromMetaDesc, trackKey)
             ?: notifArt
-            ?: artworkUriFromMetadata(meta)
-            ?: bitmapFromMetadataBundle(meta)?.let { cacheBitmapArt(it) }
+            ?: artworkUriFromMetadata(meta, trackKey)
+            ?: bitmapFromMetadataBundle(meta)?.let { cacheBitmapArt(it, trackKey) }
             ?: artworkUriFromExtras(extras)
             ?: artworkUriFromExtras(controllerExtras)
             ?: anyArtUriStringInBundle(controllerExtras)
@@ -404,10 +435,10 @@ class SystemMediaSessionRepository(
         return null
     }
 
-    private fun artworkFromDescription(desc: MediaDescription?): String? {
+    private fun artworkFromDescription(desc: MediaDescription?, trackKey: String): String? {
         if (desc == null) return null
         desc.iconUri?.toString()?.takeIf { it.isNotBlank() }?.let { return it }
-        desc.iconBitmap?.let { return cacheBitmapArt(it) }
+        desc.iconBitmap?.let { return cacheBitmapArt(it, trackKey) }
         return null
     }
 
@@ -421,7 +452,7 @@ class SystemMediaSessionRepository(
         return null
     }
 
-    private fun artworkUriFromMetadata(meta: MediaMetadata?): String? {
+    private fun artworkUriFromMetadata(meta: MediaMetadata?, trackKey: String): String? {
         if (meta == null) return null
         meta.getString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI)?.takeIf { it.isNotBlank() }?.let { return it }
         meta.getString(MediaMetadata.METADATA_KEY_ART_URI)?.takeIf { it.isNotBlank() }?.let { return it }
@@ -435,7 +466,7 @@ class SystemMediaSessionRepository(
             } else {
                 null
             }
-        return bmp?.let { cacheBitmapArt(it) }
+        return bmp?.let { cacheBitmapArt(it, trackKey) }
     }
 
     private fun bitmapFromMetadataBundle(meta: MediaMetadata?): Bitmap? {
@@ -512,16 +543,61 @@ class SystemMediaSessionRepository(
         return null
     }
 
-    private fun cacheBitmapArt(bitmap: Bitmap): String? {
-        return try {
-            val file = File(appContext.cacheDir, "carside_now_playing_art_${System.currentTimeMillis()}.jpg")
-            FileOutputStream(file).use { out ->
-                bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
-            }
-            file.toURI().toString()
-        } catch (_: Exception) {
-            null
+    private fun cacheBitmapArt(bitmap: Bitmap, trackKey: String): String? {
+        if (bitmap.isRecycled) return null
+        val sig = "$trackKey|${bitmap.generationId}|${bitmap.width}x${bitmap.height}"
+        if (sig == lastArtSignature && lastArtUri != null) {
+            return lastArtUri
         }
+        val fallbackUri = lastArtUri?.takeIf { lastArtSignature?.startsWith("$trackKey|") == true }
+        if (sig == pendingArtSignature) {
+            return fallbackUri
+        }
+        val copy = runCatching {
+            bitmap.copy(Bitmap.Config.ARGB_8888, false)
+        }.getOrNull() ?: return null
+        pendingArtSignature = sig
+        val slot = (artSlotToggle++) and 1
+        artIoExecutor.execute {
+            val tmpFile = File(appContext.cacheDir, "carside_now_playing_art_tmp.jpg")
+            val targetFile = File(appContext.cacheDir, "carside_now_playing_art_$slot.jpg")
+            val savedUri = try {
+                FileOutputStream(tmpFile).use { out ->
+                    if (!copy.compress(Bitmap.CompressFormat.JPEG, 88, out)) {
+                        throw IllegalStateException("Bitmap compress failed")
+                    }
+                }
+                if (targetFile.exists()) {
+                    targetFile.delete()
+                }
+                if (!tmpFile.renameTo(targetFile)) {
+                    tmpFile.copyTo(targetFile, overwrite = true)
+                    tmpFile.delete()
+                }
+                targetFile.toURI().toString()
+            } catch (_: Throwable) {
+                runCatching { tmpFile.delete() }
+                null
+            } finally {
+                runCatching { copy.recycle() }
+            }
+            mainHandler.post {
+                if (pendingArtSignature == sig) {
+                    pendingArtSignature = null
+                }
+                if (savedUri != null) {
+                    val cur = _playbackState.value
+                    if ("${cur.sourcePackageName}|${cur.track.title}|${cur.track.artist}" == trackKey) {
+                        lastArtSignature = sig
+                        lastArtUri = savedUri
+                        _playbackState.value = cur.copy(
+                            track = cur.track.copy(albumArtUri = savedUri),
+                        )
+                    }
+                }
+            }
+        }
+        return fallbackUri
     }
 
     private fun idleState(noAccess: Boolean = false): MediaPlaybackState {

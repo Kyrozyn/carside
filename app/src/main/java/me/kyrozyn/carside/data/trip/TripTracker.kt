@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import me.kyrozyn.carside.core.geo.haversineMeters
 import me.kyrozyn.carside.data.db.dao.TripDao
 import me.kyrozyn.carside.data.db.entity.TripEntity
@@ -36,8 +38,10 @@ class TripTracker(
     )
     val activeTripState: StateFlow<TripTrackerState> = _activeTripState.asStateFlow()
 
+    private val mutex = Mutex()
     private var collectionJob: Job? = null
     private var watchdogJob: Job? = null
+    @Volatile
     private var trackingEnabled: Boolean = false
 
     private var phase: TripTrackerPhase = TripTrackerPhase.Idle
@@ -48,6 +52,7 @@ class TripTracker(
     private var tripStartLon: Double = 0.0
     private var lastLat: Double? = null
     private var lastLon: Double? = null
+    private var lastPointEpochMs: Long = 0L
     private var distanceMeters: Double = 0.0
     private var maxSpeedMps: Float = 0f
     private var lastKnownLocation: GeoLocation? = null
@@ -71,10 +76,18 @@ class TripTracker(
             watchdogJob?.cancel()
             watchdogJob = null
             scope.launch {
-                when (phase) {
-                    TripTrackerPhase.Active, TripTrackerPhase.Cooldown -> stopActiveTrip()
-                    else -> resetIdle()
+                val snapshot = mutex.withLock {
+                    if (phase == TripTrackerPhase.Active || phase == TripTrackerPhase.Cooldown) {
+                        val now = System.currentTimeMillis()
+                        val endLat = lastLat ?: tripStartLat
+                        val endLon = lastLon ?: tripStartLon
+                        buildTripSnapshotAndResetLocked(now, GeoLocation(latitude = endLat, longitude = endLon))
+                    } else {
+                        resetIdleLocked()
+                        null
+                    }
                 }
+                persistTripSnapshot(snapshot)
             }
         }
     }
@@ -95,86 +108,87 @@ class TripTracker(
         watchdogJob = scope.launch {
             while (isActive && trackingEnabled) {
                 delay(COOLDOWN_WATCHDOG_INTERVAL_MS)
-                if (phase != TripTrackerPhase.Cooldown) continue
-                val now = System.currentTimeMillis()
-                if (now - cooldownStartMs < STOP_HOLD_MS) continue
-                val fallbackLoc = lastKnownLocation ?: GeoLocation(
-                    latitude = lastLat ?: tripStartLat,
-                    longitude = lastLon ?: tripStartLon,
-                )
-                endTrip(now, fallbackLoc)
-                phase = TripTrackerPhase.Idle
-                clearTripBuffers()
-                emitState()
+                val snapshot = mutex.withLock {
+                    if (phase != TripTrackerPhase.Cooldown) return@withLock null
+                    val now = System.currentTimeMillis()
+                    if (now - cooldownStartMs < STOP_HOLD_MS) return@withLock null
+                    val fallbackLoc = lastKnownLocation ?: GeoLocation(
+                        latitude = lastLat ?: tripStartLat,
+                        longitude = lastLon ?: tripStartLon,
+                    )
+                    buildTripSnapshotAndResetLocked(now, fallbackLoc)
+                }
+                persistTripSnapshot(snapshot)
             }
         }
     }
 
-    private suspend fun resetIdle() {
+    private fun resetIdleLocked() {
         phase = TripTrackerPhase.Idle
-        armingStartMs = 0L
-        cooldownStartMs = 0L
-        tripStartMs = 0L
-        lastLat = null
-        lastLon = null
-        distanceMeters = 0.0
-        maxSpeedMps = 0f
-        routePoints.clear()
+        clearTripBuffers()
         emitState()
     }
 
     private suspend fun onLocation(loc: GeoLocation) {
-        if (!trackingEnabled) return
-        val acc = loc.accuracyMeters
-        if (acc != null && acc > MAX_ACCURACY_METERS) return
-        lastKnownLocation = loc
+        val snapshot = mutex.withLock {
+            if (!trackingEnabled) return@withLock null
+            val acc = loc.accuracyMeters
+            if (acc != null && acc > MAX_ACCURACY_METERS) return@withLock null
+            lastKnownLocation = loc
 
-        val now = System.currentTimeMillis()
-        val speed = loc.speedMps ?: 0f
-        val fastEnough = speed >= MIN_START_SPEED_MPS
+            val now = System.currentTimeMillis()
+            val speed = loc.speedMps ?: 0f
+            val fastEnough = speed >= MIN_START_SPEED_MPS
 
-        when (phase) {
-            TripTrackerPhase.Idle -> {
-                if (fastEnough) {
-                    phase = TripTrackerPhase.Arming
-                    armingStartMs = now
-                }
-                emitState()
-            }
-            TripTrackerPhase.Arming -> {
-                if (!fastEnough) {
-                    phase = TripTrackerPhase.Idle
+            when (phase) {
+                TripTrackerPhase.Idle -> {
+                    if (fastEnough) {
+                        phase = TripTrackerPhase.Arming
+                        armingStartMs = now
+                    }
                     emitState()
-                    return
+                    null
                 }
-                if (now - armingStartMs >= START_HOLD_MS) {
-                    beginTrip(now, loc)
-                    phase = TripTrackerPhase.Active
-                    addPointIfNeeded(now, loc, speed)
+                TripTrackerPhase.Arming -> {
+                    if (!fastEnough) {
+                        phase = TripTrackerPhase.Idle
+                        emitState()
+                        return@withLock null
+                    }
+                    if (now - armingStartMs >= START_HOLD_MS) {
+                        beginTrip(now, loc)
+                        phase = TripTrackerPhase.Active
+                        addPointIfNeeded(now, loc, speed)
+                    }
+                    emitState()
+                    null
                 }
-                emitState()
-            }
-            TripTrackerPhase.Active -> {
-                if (!fastEnough) {
-                    phase = TripTrackerPhase.Cooldown
-                    cooldownStartMs = now
-                } else {
-                    addPointIfNeeded(now, loc, speed)
+                TripTrackerPhase.Active -> {
+                    if (!fastEnough) {
+                        phase = TripTrackerPhase.Cooldown
+                        cooldownStartMs = now
+                    } else {
+                        addPointIfNeeded(now, loc, speed)
+                    }
+                    emitState()
+                    null
                 }
-                emitState()
-            }
-            TripTrackerPhase.Cooldown -> {
-                if (fastEnough) {
-                    phase = TripTrackerPhase.Active
-                    addPointIfNeeded(now, loc, speed)
-                } else if (now - cooldownStartMs >= STOP_HOLD_MS) {
-                    endTrip(now, loc)
-                    phase = TripTrackerPhase.Idle
-                    clearTripBuffers()
+                TripTrackerPhase.Cooldown -> {
+                    if (fastEnough) {
+                        phase = TripTrackerPhase.Active
+                        addPointIfNeeded(now, loc, speed)
+                        emitState()
+                        null
+                    } else if (now - cooldownStartMs >= STOP_HOLD_MS) {
+                        buildTripSnapshotAndResetLocked(now, loc)
+                    } else {
+                        emitState()
+                        null
+                    }
                 }
-                emitState()
             }
         }
+        persistTripSnapshot(snapshot)
     }
 
     private fun beginTrip(now: Long, loc: GeoLocation) {
@@ -183,8 +197,10 @@ class TripTracker(
         tripStartLon = loc.longitude
         lastLat = loc.latitude
         lastLon = loc.longitude
+        lastPointEpochMs = now
         distanceMeters = 0.0
-        maxSpeedMps = loc.speedMps ?: 0f
+        val sp = loc.speedMps ?: 0f
+        maxSpeedMps = if (sp in 0f..MAX_REALISTIC_SPEED_MPS) sp else 0f
         routePoints.clear()
         routePoints.add(
             RoutePoint(
@@ -197,16 +213,22 @@ class TripTracker(
     }
 
     private fun addPointIfNeeded(now: Long, loc: GeoLocation, speed: Float) {
-        val sp = loc.speedMps ?: speed
-        if (sp > maxSpeedMps) maxSpeedMps = sp
-
         val prevLat = lastLat ?: return
         val prevLon = lastLon ?: return
         val d = haversineMeters(prevLat, prevLon, loc.latitude, loc.longitude)
+        val dtSec = ((now - lastPointEpochMs).coerceAtLeast(1_000L)) / 1000.0
+        if (d > MAX_SINGLE_JUMP_METERS && (d / dtSec) > MAX_REALISTIC_SPEED_MPS) {
+            return
+        }
+
+        val sp = loc.speedMps ?: speed
+        if (sp in 0f..MAX_REALISTIC_SPEED_MPS && sp > maxSpeedMps) maxSpeedMps = sp
+
         if (d >= MIN_POINT_DISTANCE_METERS) {
             distanceMeters += d
             lastLat = loc.latitude
             lastLon = loc.longitude
+            lastPointEpochMs = now
             routePoints.add(
                 RoutePoint(
                     epochMs = now,
@@ -215,11 +237,25 @@ class TripTracker(
                     speedMps = loc.speedMps,
                 ),
             )
+            if (routePoints.size >= MAX_ROUTE_POINTS) {
+                val lastIdx = routePoints.lastIndex
+                val reduced = routePoints.filterIndexed { idx, _ -> idx % 2 == 0 || idx == lastIdx }
+                routePoints.clear()
+                routePoints.addAll(reduced)
+            }
         }
     }
 
-    private suspend fun endTrip(now: Long, loc: GeoLocation) {
-        if (tripStartMs == 0L) return
+    private fun buildTripSnapshotAndResetLocked(
+        now: Long,
+        loc: GeoLocation,
+    ): Pair<TripEntity, List<TripPointEntity>>? {
+        if (tripStartMs == 0L) {
+            phase = TripTrackerPhase.Idle
+            clearTripBuffers()
+            emitState()
+            return null
+        }
         val endLat = loc.latitude
         val endLon = loc.longitude
         val durationSec = ((now - tripStartMs) / 1000L).coerceAtLeast(1L)
@@ -245,13 +281,24 @@ class TripTracker(
                 speedMps = it.speedMps,
             )
         }
-        tripDao.insertTripWithPoints(trip, points)
+        phase = TripTrackerPhase.Idle
+        clearTripBuffers()
+        emitState()
+        return trip to points
+    }
+
+    private suspend fun persistTripSnapshot(snapshot: Pair<TripEntity, List<TripPointEntity>>?) {
+        if (snapshot == null) return
+        runCatching { tripDao.insertTripWithPoints(snapshot.first, snapshot.second) }
     }
 
     private fun clearTripBuffers() {
         tripStartMs = 0L
+        armingStartMs = 0L
+        cooldownStartMs = 0L
         lastLat = null
         lastLon = null
+        lastPointEpochMs = 0L
         distanceMeters = 0.0
         maxSpeedMps = 0f
         routePoints.clear()
@@ -274,14 +321,14 @@ class TripTracker(
     }
 
     suspend fun stopActiveTrip() {
-        if (phase != TripTrackerPhase.Active && phase != TripTrackerPhase.Cooldown) return
-        val now = System.currentTimeMillis()
-        val endLat = lastLat ?: tripStartLat
-        val endLon = lastLon ?: tripStartLon
-        endTrip(now, GeoLocation(latitude = endLat, longitude = endLon))
-        phase = TripTrackerPhase.Idle
-        clearTripBuffers()
-        emitState()
+        val snapshot = mutex.withLock {
+            if (phase != TripTrackerPhase.Active && phase != TripTrackerPhase.Cooldown) return@withLock null
+            val now = System.currentTimeMillis()
+            val endLat = lastLat ?: tripStartLat
+            val endLon = lastLon ?: tripStartLon
+            buildTripSnapshotAndResetLocked(now, GeoLocation(latitude = endLat, longitude = endLon))
+        }
+        persistTripSnapshot(snapshot)
     }
 
     private companion object {
@@ -292,5 +339,8 @@ class TripTracker(
         const val COOLDOWN_WATCHDOG_INTERVAL_MS: Long = 5_000L
         const val MIN_POINT_DISTANCE_METERS: Double = 5.0
         const val MAX_ACCURACY_METERS: Float = 50f
+        const val MAX_SINGLE_JUMP_METERS: Double = 500.0
+        const val MAX_REALISTIC_SPEED_MPS: Float = 75.0f
+        const val MAX_ROUTE_POINTS: Int = 5_000
     }
 }

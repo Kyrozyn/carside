@@ -35,6 +35,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -72,8 +73,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -89,7 +88,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -117,6 +118,9 @@ import com.google.android.gms.maps.model.PolylineOptions as GmsPolylineOptions
 import com.google.android.gms.maps.model.RoundCap as GmsRoundCap
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import me.kyrozyn.carside.core.AppLogger
@@ -403,6 +407,7 @@ fun AutoMapPane(
     var searchQuery by remember { mutableStateOf("") }
     var isSearching by remember { mutableStateOf(false) }
     var searchResults by remember { mutableStateOf<List<AutoPlaceResult>>(emptyList()) }
+    var searchJob by remember { mutableStateOf<Job?>(null) }
     var isCalculatingRoute by remember { mutableStateOf(false) }
 
     // Koordinat tengah kamera terakhir untuk fallback pencarian rute
@@ -592,11 +597,13 @@ fun AutoMapPane(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                val searchBarWidthMod = if (!effectiveApiKey.isNullOrBlank()) {
+                    Modifier.width(176.dp)
+                } else {
+                    Modifier.widthIn(min = 180.dp, max = 300.dp)
+                }
                 Surface(
-                    modifier = Modifier
-                        .widthIn(min = 140.dp, max = 220.dp)
-                        .weight(1f, fill = false)
-                        .height(42.dp),
+                    modifier = searchBarWidthMod.height(42.dp),
                     shape = RoundedCornerShape(14.dp),
                     color = Color(0xFF13171F).copy(alpha = 0.88f),
                     shadowElevation = 6.dp,
@@ -618,47 +625,71 @@ fun AutoMapPane(
                             modifier = Modifier.size(19.dp),
                         )
                         Spacer(Modifier.width(6.dp))
-                        OutlinedTextField(
-                            value = searchQuery,
-                            onValueChange = { query ->
-                                searchQuery = query
-                                if (query.isNotBlank()) {
-                                    isSearching = true
-                                    coroutineScope.launch {
-                                        searchResults = GoogleMapsHelper.searchPlaces(
-                                            context,
-                                            query,
-                                            userLocation,
-                                            effectiveApiKey,
-                                        )
-                                        isSearching = false
-                                    }
-                                } else {
-                                    searchResults = emptyList()
-                                }
-                            },
-                            placeholder = {
-                                Text(
-                                    "Cari tujuan...",
-                                    fontSize = 13.sp,
-                                    color = Color.White.copy(alpha = 0.55f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            },
+                        Box(
                             modifier = Modifier.weight(1f),
-                            singleLine = true,
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedTextColor = Color.White,
-                                unfocusedTextColor = Color.White,
-                                cursorColor = Color(0xFF2CE8FF),
-                                focusedBorderColor = Color.Transparent,
-                                unfocusedBorderColor = Color.Transparent,
-                            ),
-                        )
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            BasicTextField(
+                                value = searchQuery,
+                                onValueChange = { query ->
+                                    searchQuery = query
+                                    searchJob?.cancel()
+                                    val trimmed = query.trim()
+                                    if (trimmed.length < 2) {
+                                        isSearching = false
+                                        searchResults = emptyList()
+                                    } else {
+                                        searchJob = coroutineScope.launch {
+                                            isSearching = true
+                                            try {
+                                                delay(350L)
+                                                val results = GoogleMapsHelper.searchPlaces(
+                                                    context,
+                                                    trimmed,
+                                                    userLocation,
+                                                    effectiveApiKey,
+                                                )
+                                                searchResults = results
+                                                isSearching = false
+                                            } catch (e: CancellationException) {
+                                                throw e
+                                            } catch (_: Throwable) {
+                                                isSearching = false
+                                            }
+                                        }
+                                    }
+                                },
+                                textStyle = TextStyle(
+                                    color = Color.White,
+                                    fontSize = 13.sp,
+                                    lineHeight = 16.sp,
+                                ),
+                                cursorBrush = SolidColor(Color(0xFF2CE8FF)),
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                                decorationBox = { innerTextField ->
+                                    Box(contentAlignment = Alignment.CenterStart) {
+                                        if (searchQuery.isEmpty()) {
+                                            Text(
+                                                "Cari tujuan...",
+                                                fontSize = 13.sp,
+                                                lineHeight = 16.sp,
+                                                color = Color.White.copy(alpha = 0.55f),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                        innerTextField()
+                                    }
+                                },
+                            )
+                        }
                         if (searchQuery.isNotBlank()) {
                             IconButton(
                                 onClick = {
+                                    searchJob?.cancel()
+                                    searchJob = null
+                                    isSearching = false
                                     searchQuery = ""
                                     searchResults = emptyList()
                                 },
@@ -686,34 +717,62 @@ fun AutoMapPane(
                     ) {
                         QuickCategoryChip(Icons.Default.LocalGasStation, "SPBU") {
                             searchQuery = "SPBU terdekat"
-                            coroutineScope.launch {
+                            searchJob?.cancel()
+                            searchJob = coroutineScope.launch {
                                 isSearching = true
-                                searchResults = GoogleMapsHelper.searchPlaces(context, "SPBU", userLocation, effectiveApiKey)
-                                isSearching = false
+                                try {
+                                    searchResults = GoogleMapsHelper.searchPlaces(context, "SPBU", userLocation, effectiveApiKey)
+                                    isSearching = false
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (_: Throwable) {
+                                    isSearching = false
+                                }
                             }
                         }
                         QuickCategoryChip(Icons.Default.Restaurant, "Restoran") {
                             searchQuery = "Restoran terdekat"
-                            coroutineScope.launch {
+                            searchJob?.cancel()
+                            searchJob = coroutineScope.launch {
                                 isSearching = true
-                                searchResults = GoogleMapsHelper.searchPlaces(context, "Restoran", userLocation, effectiveApiKey)
-                                isSearching = false
+                                try {
+                                    searchResults = GoogleMapsHelper.searchPlaces(context, "Restoran", userLocation, effectiveApiKey)
+                                    isSearching = false
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (_: Throwable) {
+                                    isSearching = false
+                                }
                             }
                         }
                         QuickCategoryChip(Icons.Default.LocalParking, "Parkir") {
                             searchQuery = "Tempat parkir"
-                            coroutineScope.launch {
+                            searchJob?.cancel()
+                            searchJob = coroutineScope.launch {
                                 isSearching = true
-                                searchResults = GoogleMapsHelper.searchPlaces(context, "Parkir", userLocation, effectiveApiKey)
-                                isSearching = false
+                                try {
+                                    searchResults = GoogleMapsHelper.searchPlaces(context, "Parkir", userLocation, effectiveApiKey)
+                                    isSearching = false
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (_: Throwable) {
+                                    isSearching = false
+                                }
                             }
                         }
                         QuickCategoryChip(Icons.Default.LocalCafe, "Kafe") {
                             searchQuery = "Kafe terdekat"
-                            coroutineScope.launch {
+                            searchJob?.cancel()
+                            searchJob = coroutineScope.launch {
                                 isSearching = true
-                                searchResults = GoogleMapsHelper.searchPlaces(context, "Kafe", userLocation, effectiveApiKey)
-                                isSearching = false
+                                try {
+                                    searchResults = GoogleMapsHelper.searchPlaces(context, "Kafe", userLocation, effectiveApiKey)
+                                    isSearching = false
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (_: Throwable) {
+                                    isSearching = false
+                                }
                             }
                         }
                     }
@@ -726,7 +785,7 @@ fun AutoMapPane(
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .fillMaxWidth()
-                        .padding(start = 16.dp, top = 120.dp, end = 342.dp)
+                        .padding(start = 12.dp, top = 112.dp, end = rightOverlayWidthDp + 8.dp)
                         .clickable { onOpenSettings() },
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.95f),
@@ -764,7 +823,7 @@ fun AutoMapPane(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .fillMaxWidth()
-                    .padding(start = 16.dp, top = 66.dp, end = 342.dp),
+                    .padding(start = 12.dp, top = 60.dp, end = rightOverlayWidthDp + 8.dp),
             ) {
                 Surface(
                     modifier = Modifier
@@ -797,6 +856,9 @@ fun AutoMapPane(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable {
+                                            searchJob?.cancel()
+                                            searchJob = null
+                                            isSearching = false
                                             searchResults = emptyList()
                                             searchQuery = place.name
                                             val startLatLng = userLocation?.let { GmsLatLng(it.latitude, it.longitude) }
@@ -887,7 +949,7 @@ fun AutoMapPane(
                     onClick = cycleVisualMode,
                 )
             }
-        } else {
+        } else if (searchResults.isEmpty() && !isSearching) {
             Row(
                 modifier = Modifier
                     .align(Alignment.TopStart)
@@ -975,7 +1037,7 @@ fun AutoMapPane(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .fillMaxWidth()
-                    .padding(start = 62.dp, bottom = 12.dp, end = 316.dp),
+                    .padding(start = 62.dp, bottom = 12.dp, end = rightOverlayWidthDp + 8.dp),
                 shape = RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
                 shadowElevation = 10.dp,
@@ -1712,7 +1774,7 @@ private fun MapLibreEngine(
         factory = {
             mapView.getMapAsync { map ->
                 mapRef = map
-                map.uiSettings.isCompassEnabled = true
+                map.uiSettings.isCompassEnabled = false
                 map.uiSettings.isLogoEnabled = false
                 map.uiSettings.isAttributionEnabled = false
 
@@ -2140,7 +2202,7 @@ private fun GoogleMapsOfficialEngine(
                 mapView.getMapAsync { map ->
                     googleMap = map
                     AppLogger.i("GoogleMapsSDK", "GoogleMap instance berhasil siap (onMapReady)")
-                    map.uiSettings.isCompassEnabled = true
+                    map.uiSettings.isCompassEnabled = false
                     map.uiSettings.isMapToolbarEnabled = false
                     map.uiSettings.isMyLocationButtonEnabled = false
                     map.isTrafficEnabled = isTrafficEnabled
@@ -2369,12 +2431,12 @@ private fun QuickCategoryChip(
         shadowElevation = 4.dp,
         border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.11f)),
         modifier = Modifier
-            .height(40.dp)
+            .height(38.dp)
             .clip(RoundedCornerShape(50))
             .clickable(onClick = onClick),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 13.dp),
+            modifier = Modifier.padding(horizontal = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {

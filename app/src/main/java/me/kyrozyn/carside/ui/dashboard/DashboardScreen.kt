@@ -125,7 +125,7 @@ fun DashboardScreen(
         val rightPanelWidth = (maxWidth * 0.34f).coerceIn(248.dp, 332.dp)
         val cardOuterPad = if (isCompactHeight) 8.dp else 10.dp
         val mapCornerRadius = if (isCompactHeight) 18.dp else 22.dp
-        val rightOverlayReserved = rightPanelWidth + cardOuterPad * 2
+        val rightOverlayReserved = rightPanelWidth
 
         Row(
             modifier = Modifier.fillMaxSize(),

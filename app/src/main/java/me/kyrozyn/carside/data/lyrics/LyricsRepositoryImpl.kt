@@ -15,10 +15,13 @@ class LyricsRepositoryImpl : LyricsRepository {
 
     override suspend fun getLyrics(title: String, artist: String, durationSec: Long): LyricsState {
         val key = buildKey(title, artist)
-        cache[key]?.let { return it }
-        val result = api.fetchLyrics(title, artist, durationSec)
-        cache[key] = result
-        return result
+        synchronized(cache) { cache[key] }?.let { return it }
+        val result = api.fetchLyricsOrNull(title, artist, durationSec)
+        if (result != null) {
+            synchronized(cache) { cache[key] = result }
+            return result
+        }
+        return LyricsState.NotFound
     }
 
     private fun buildKey(title: String, artist: String): String =

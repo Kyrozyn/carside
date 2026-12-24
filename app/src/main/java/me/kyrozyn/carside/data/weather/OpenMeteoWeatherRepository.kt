@@ -1,6 +1,7 @@
 package me.kyrozyn.carside.data.weather
 
 import java.time.Instant
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import me.kyrozyn.carside.domain.model.GeoLocation
@@ -96,6 +97,10 @@ class OpenMeteoWeatherRepository(
     }
 
     companion object {
-        private fun defaultClient(): OkHttpClient = OkHttpClient.Builder().build()
+        private fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(15, TimeUnit.SECONDS)
+            .callTimeout(20, TimeUnit.SECONDS)
+            .build()
     }
 }

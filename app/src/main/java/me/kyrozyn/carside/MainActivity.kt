@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -60,6 +61,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             window.attributes.layoutInDisplayCutoutMode =
                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
@@ -83,7 +85,7 @@ class MainActivity : ComponentActivity() {
                 val hasOfflineMaps = offlineRegions.isNotEmpty()
 
                 LaunchedEffect(Unit) {
-                    container.offlineMapsRepository.refreshRegions()
+                    runCatching { container.offlineMapsRepository.refreshRegions() }
                 }
 
                 var notificationListenerEnabled by remember { mutableStateOf(false) }
@@ -107,6 +109,29 @@ class MainActivity : ComponentActivity() {
                     vm.resetOverlays()
                 }
                 resetToHomeAction = resetToHome
+
+                val hasSubScreenOrOverlay = showAppDrawer || showInternetRadio || showGarage || showSettings || showLogs ||
+                    uiState.browseOpen || uiState.shortcutPickerSlot != null ||
+                    uiState.weatherDetailsOpen || uiState.lyricsFullscreenOpen
+
+                BackHandler(enabled = hasSubScreenOrOverlay) {
+                    when {
+                        settingsOfflineMapAdd -> settingsOfflineMapAdd = false
+                        settingsOfflineMaps -> settingsOfflineMaps = false
+                        showLogs -> {
+                            showLogs = false
+                            showSettings = true
+                        }
+                        showSettings -> showSettings = false
+                        showAppDrawer -> showAppDrawer = false
+                        showInternetRadio -> showInternetRadio = false
+                        showGarage -> showGarage = false
+                        uiState.lyricsFullscreenOpen -> vm.closeLyricsFullscreen()
+                        uiState.weatherDetailsOpen -> vm.closeWeatherDetails()
+                        uiState.shortcutPickerSlot != null -> vm.closeShortcutPicker()
+                        uiState.browseOpen -> vm.setBrowseOpen(false)
+                    }
+                }
 
                 DisposableEffect(lifecycleOwner) {
                     val syncAccess: () -> Unit = {
@@ -145,7 +170,7 @@ class MainActivity : ComponentActivity() {
                                 onClick = {
                                     showNotificationAccessDialog = false
                                     requestCarsideNotificationListenerRebind()
-                                    startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                                    runCatching { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
                                 },
                             ) {
                                 Text("Buka pengaturan")
@@ -241,9 +266,9 @@ class MainActivity : ComponentActivity() {
                             onOpenLauncherSettings = {
                                 val homeIntent = Intent(Settings.ACTION_HOME_SETTINGS)
                                 if (homeIntent.resolveActivity(packageManager) != null) {
-                                    startActivity(homeIntent)
+                                    runCatching { startActivity(homeIntent) }
                                 } else {
-                                    startActivity(Intent(Settings.ACTION_SETTINGS))
+                                    runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) }
                                 }
                             },
                             onOpenPrivacyPolicy = {
@@ -252,7 +277,7 @@ class MainActivity : ComponentActivity() {
                                     Uri.parse("https://carside.kyrozyn.web.id/carside-privacy-policy.html"),
                                 )
                                 if (browserIntent.resolveActivity(packageManager) != null) {
-                                    startActivity(browserIntent)
+                                    runCatching { startActivity(browserIntent) }
                                 }
                             },
                             speedWarningEnabled = speedWarningEnabled,
@@ -263,12 +288,18 @@ class MainActivity : ComponentActivity() {
                             selectedPalette = selectedPalette,
                             onPaletteSelected = { container.settingsRepository.setSelectedPalette(it) },
                             settingsRepository = container.settingsRepository,
-                            onOpenLogs = { showLogs = true },
+                            onOpenLogs = {
+                                showSettings = false
+                                showLogs = true
+                            },
                         )
                     }
                 } else if (showLogs) {
                     LogsScreen(
-                        onBack = { showLogs = false },
+                        onBack = {
+                            showLogs = false
+                            showSettings = true
+                        },
                         onHome = resetToHome,
                     )
                 } else {
@@ -280,7 +311,7 @@ class MainActivity : ComponentActivity() {
                         onOpenNotificationAccessSettings = {
                             showNotificationAccessDialog = false
                             requestCarsideNotificationListenerRebind()
-                            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                            runCatching { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
                         },
                         onRefreshSystemMedia = {
                             (application as CarsideApplication).container.mediaController.refreshActiveSessions()
@@ -349,7 +380,7 @@ class MainActivity : ComponentActivity() {
         val launchIntent = packageManager.getLaunchIntentForPackage(pkg)
         if (launchIntent != null) {
             launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
-            startActivity(launchIntent)
+            runCatching { startActivity(launchIntent) }
         } else {
             BluetoothMusicHelper.launchTarget(this, target)
         }

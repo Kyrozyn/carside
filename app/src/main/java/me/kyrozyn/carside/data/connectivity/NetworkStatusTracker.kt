@@ -23,7 +23,7 @@ class NetworkStatusTracker(context: Context) {
 
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
-                trySend(true)
+                trySend(computeOnline())
             }
 
             override fun onLost(network: Network) {
@@ -42,18 +42,23 @@ class NetworkStatusTracker(context: Context) {
             .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
             .build()
 
-        connectivityManager.registerNetworkCallback(request, callback)
+        val registered = runCatching {
+            connectivityManager.registerNetworkCallback(request, callback)
+            true
+        }.getOrDefault(false)
         postCurrent()
 
         awaitClose {
-            connectivityManager.unregisterNetworkCallback(callback)
+            if (registered) {
+                runCatching { connectivityManager.unregisterNetworkCallback(callback) }
+            }
         }
     }.distinctUntilChanged()
 
-    private fun computeOnline(): Boolean {
-        val active = connectivityManager.activeNetwork ?: return false
-        val caps = connectivityManager.getNetworkCapabilities(active) ?: return false
-        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+    private fun computeOnline(): Boolean = runCatching {
+        val active = connectivityManager.activeNetwork ?: return@runCatching false
+        val caps = connectivityManager.getNetworkCapabilities(active) ?: return@runCatching false
+        caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
             caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-    }
+    }.getOrDefault(false)
 }

@@ -1,5 +1,6 @@
 package me.kyrozyn.carside.data.lyrics
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import me.kyrozyn.carside.domain.model.LyricsState
@@ -20,11 +21,11 @@ class LrcLibApi {
         .callTimeout(20, TimeUnit.SECONDS)
         .build()
 
-    suspend fun fetchLyrics(
+    suspend fun fetchLyricsOrNull(
         title: String,
         artist: String,
         durationSec: Long,
-    ): LyricsState = withContext(Dispatchers.IO) {
+    ): LyricsState? = withContext(Dispatchers.IO) {
         val url = "https://lrclib.net/api/search".toHttpUrl().newBuilder()
             .addQueryParameter("track_name", title)
             .addQueryParameter("artist_name", artist)
@@ -38,14 +39,24 @@ class LrcLibApi {
 
         return@withContext try {
             client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return@use LyricsState.NotFound
+                if (!response.isSuccessful) {
+                    return@use if (response.code == 404) LyricsState.NotFound else null
+                }
                 val body = response.body?.string().orEmpty()
                 parseResponse(body, durationSec)
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
-            LyricsState.NotFound
+            null
         }
     }
+
+    suspend fun fetchLyrics(
+        title: String,
+        artist: String,
+        durationSec: Long,
+    ): LyricsState = fetchLyricsOrNull(title, artist, durationSec) ?: LyricsState.NotFound
 
     private fun parseResponse(body: String, durationSec: Long): LyricsState {
         val array = runCatching { JSONArray(body) }.getOrElse { return LyricsState.NotFound }

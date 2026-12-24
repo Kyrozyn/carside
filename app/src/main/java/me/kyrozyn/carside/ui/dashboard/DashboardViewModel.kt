@@ -242,6 +242,12 @@ class DashboardViewModel(
         viewModelScope.launch {
             var lastKey = ""
             container.mediaController.playbackState.collect { playback ->
+                if (!playback.hasActiveSession) {
+                    lastKey = ""
+                    lyricsFetchJob?.cancel()
+                    _lyricsState.value = LyricsState.Idle
+                    return@collect
+                }
                 val title = playback.track.title
                 val artist = playback.track.artist
                 val key = "$title|$artist"
@@ -261,7 +267,7 @@ class DashboardViewModel(
         viewModelScope.launch {
             combine(
                 lastLocation,
-                container.networkStatusTracker.isOnline,
+                _isOnline,
             ) { loc: GeoLocation?, online: Boolean -> loc to online }
                 .collect { (loc, online) ->
                     if (!online || loc == null) return@collect

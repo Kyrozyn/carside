@@ -3,6 +3,7 @@ package me.kyrozyn.carside.data.offline
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -53,7 +54,12 @@ class OfflineMapsRepository(context: Context) {
     val activeDownload: StateFlow<ActiveOfflineDownload?> = _activeDownload.asStateFlow()
 
     suspend fun refreshRegions() {
-        val list = withContext(Dispatchers.Main) { listOfflineRegionsInternal() }
+        val list = runCatching {
+            withContext(Dispatchers.Main) { listOfflineRegionsInternal() }
+        }.getOrElse {
+            if (it is CancellationException) throw it
+            return
+        }
         val mapped = list.mapNotNull { region ->
             runCatching { mapRegionToInfo(region) }.getOrNull()
         }
@@ -282,7 +288,11 @@ class OfflineMapsRepository(context: Context) {
         getStatus(
             object : OfflineRegion.OfflineRegionStatusCallback {
                 override fun onStatus(status: OfflineRegionStatus?) {
-                    if (status != null && cont.isActive) cont.resume(status)
+                    if (status != null && cont.isActive) {
+                        cont.resume(status)
+                    } else if (cont.isActive) {
+                        cont.resumeWithException(IllegalStateException("Status null"))
+                    }
                 }
 
                 override fun onError(error: String?) {

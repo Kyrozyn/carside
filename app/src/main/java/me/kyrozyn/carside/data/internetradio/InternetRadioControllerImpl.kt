@@ -2,6 +2,8 @@ package me.kyrozyn.carside.data.internetradio
 
 import android.content.Context
 import android.os.Looper
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
@@ -12,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -39,12 +42,22 @@ class InternetRadioControllerImpl(
     override val state: StateFlow<InternetRadioState> = _state.asStateFlow()
 
     private val player: ExoPlayer by lazy {
-        ExoPlayer.Builder(appContext).build().apply {
-            addListener(playerListener)
-        }
+        val audioAttributes = AudioAttributes.Builder()
+            .setUsage(C.USAGE_MEDIA)
+            .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+            .build()
+        ExoPlayer.Builder(appContext)
+            .setAudioAttributes(audioAttributes, true)
+            .setHandleAudioBecomingNoisy(true)
+            .build()
+            .apply {
+                addListener(playerListener)
+            }
     }
 
     private var refreshJob: Job? = null
+    private var reconnectJob: Job? = null
+    private var reconnectAttempts: Int = 0
     private var preMuteVolume: Float = 1f
 
     init {
@@ -103,6 +116,9 @@ class InternetRadioControllerImpl(
 
     override fun play(station: InternetStation) {
         ensureOnMain {
+            reconnectJob?.cancel()
+            reconnectJob = null
+            reconnectAttempts = 0
             val item = MediaItem.Builder()
                 .setUri(station.streamUrl)
                 .setMediaMetadata(
@@ -132,6 +148,9 @@ class InternetRadioControllerImpl(
 
     override fun stop() {
         ensureOnMain {
+            reconnectJob?.cancel()
+            reconnectJob = null
+            reconnectAttempts = 0
             player.stop()
             player.clearMediaItems()
             _state.value = _state.value.copy(
@@ -179,6 +198,9 @@ class InternetRadioControllerImpl(
 
     override fun release() {
         ensureOnMain {
+            reconnectJob?.cancel()
+            reconnectJob = null
+            reconnectAttempts = 0
             runCatching { player.release() }
         }
         scope.cancel()
@@ -192,7 +214,8 @@ class InternetRadioControllerImpl(
                     _state.value = current.copy(isBuffering = true)
                 }
                 Player.STATE_READY -> {
-                    _state.value = current.copy(isBuffering = false)
+                    reconnectAttempts = 0
+                    _state.value = current.copy(isBuffering = false, errorMessage = null)
                 }
                 Player.STATE_ENDED, Player.STATE_IDLE -> {
                     _state.value = current.copy(isBuffering = false)
@@ -205,11 +228,29 @@ class InternetRadioControllerImpl(
         }
 
         override fun onPlayerError(error: PlaybackException) {
-            _state.value = _state.value.copy(
-                errorMessage = error.message ?: "Playback error",
-                isBuffering = false,
-                isPlaying = false,
-            )
+            val station = _state.value.playing
+            if (station != null && reconnectAttempts < MAX_RECONNECT_ATTEMPTS) {
+                reconnectAttempts++
+                _state.value = _state.value.copy(
+                    isBuffering = true,
+                    isPlaying = false,
+                    errorMessage = "Koneksi terputus, menyambung ulang ($reconnectAttempts/$MAX_RECONNECT_ATTEMPTS)...",
+                )
+                reconnectJob?.cancel()
+                reconnectJob = scope.launch {
+                    delay(2_000L * reconnectAttempts)
+                    if (_state.value.playing?.uuid == station.uuid) {
+                        player.prepare()
+                        player.playWhenReady = true
+                    }
+                }
+            } else {
+                _state.value = _state.value.copy(
+                    errorMessage = error.message ?: "Playback error",
+                    isBuffering = false,
+                    isPlaying = false,
+                )
+            }
         }
 
         override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
@@ -233,5 +274,9 @@ class InternetRadioControllerImpl(
         } else {
             scope.launch { block() }
         }
+    }
+
+    private companion object {
+        const val MAX_RECONNECT_ATTEMPTS = 3
     }
 }

@@ -123,6 +123,7 @@ fun CoolwalkNavigationRail(
                             Text(
                                 text = "Carside",
                                 fontSize = 9.sp,
+                                lineHeight = 11.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = Color.White.copy(alpha = 0.70f),
                                 maxLines = 1,
@@ -456,6 +457,7 @@ private fun DrivingInfoCardContent(
                 Text(
                     text = "GPS SPEED",
                     fontSize = 9.sp,
+                    lineHeight = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 0.8.sp,
                     color = Color.White.copy(alpha = 0.55f),
@@ -474,6 +476,7 @@ private fun DrivingInfoCardContent(
                     Text(
                         text = "km/h",
                         fontSize = if (compact) 11.sp else 13.sp,
+                        lineHeight = 14.sp,
                         fontWeight = FontWeight.Medium,
                         color = if (overLimit) Color(0xFFFF8A80) else Color.White.copy(alpha = 0.72f),
                         modifier = Modifier.padding(bottom = if (compact) 3.dp else 5.dp),
@@ -510,6 +513,7 @@ private fun DrivingInfoCardContent(
                     Text(
                         text = descText,
                         fontSize = 10.sp,
+                        lineHeight = 13.sp,
                         color = Color.White.copy(alpha = 0.65f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -604,7 +608,7 @@ private fun MiniLabeledAction(
         modifier = Modifier
             .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 2.dp, vertical = 1.dp),
+            .padding(horizontal = 3.dp, vertical = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
@@ -625,7 +629,8 @@ private fun MiniLabeledAction(
         if (showLabel) {
             Text(
                 text = label,
-                fontSize = 9.sp,
+                fontSize = 10.sp,
+                lineHeight = 12.sp,
                 color = Color.White.copy(alpha = 0.65f),
                 maxLines = 1,
             )
