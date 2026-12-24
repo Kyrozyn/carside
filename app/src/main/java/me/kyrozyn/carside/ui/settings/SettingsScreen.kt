@@ -456,7 +456,10 @@ fun SettingsScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 12.dp),
+                        .padding(top = 12.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { settingsRepository.setAutoModeEnabled(!autoModeEnabled) }
+                        .padding(vertical = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -504,13 +507,19 @@ fun SettingsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .clickable { settingsRepository.setAutoMapEngine(me.kyrozyn.carside.data.settings.AutoMapEngine.MAPLIBRE) }
+                        .clickable {
+                            settingsRepository.setAutoMapEngine(me.kyrozyn.carside.data.settings.AutoMapEngine.MAPLIBRE)
+                            settingsRepository.setAutoModeEnabled(true)
+                        }
                         .padding(vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     RadioButton(
                         selected = autoMapEngine == me.kyrozyn.carside.data.settings.AutoMapEngine.MAPLIBRE,
-                        onClick = { settingsRepository.setAutoMapEngine(me.kyrozyn.carside.data.settings.AutoMapEngine.MAPLIBRE) },
+                        onClick = {
+                            settingsRepository.setAutoMapEngine(me.kyrozyn.carside.data.settings.AutoMapEngine.MAPLIBRE)
+                            settingsRepository.setAutoModeEnabled(true)
+                        },
                     )
                     Spacer(Modifier.width(8.dp))
                     Column(modifier = Modifier.weight(1f)) {
@@ -546,13 +555,19 @@ fun SettingsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .clickable { settingsRepository.setAutoMapEngine(me.kyrozyn.carside.data.settings.AutoMapEngine.GOOGLE_MAPS_OFFICIAL) }
+                        .clickable {
+                            settingsRepository.setAutoMapEngine(me.kyrozyn.carside.data.settings.AutoMapEngine.GOOGLE_MAPS_OFFICIAL)
+                            settingsRepository.setAutoModeEnabled(true)
+                        }
                         .padding(vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     RadioButton(
                         selected = autoMapEngine == me.kyrozyn.carside.data.settings.AutoMapEngine.GOOGLE_MAPS_OFFICIAL,
-                        onClick = { settingsRepository.setAutoMapEngine(me.kyrozyn.carside.data.settings.AutoMapEngine.GOOGLE_MAPS_OFFICIAL) },
+                        onClick = {
+                            settingsRepository.setAutoMapEngine(me.kyrozyn.carside.data.settings.AutoMapEngine.GOOGLE_MAPS_OFFICIAL)
+                            settingsRepository.setAutoModeEnabled(true)
+                        },
                     )
                     Spacer(Modifier.width(8.dp))
                     Column(modifier = Modifier.weight(1f)) {

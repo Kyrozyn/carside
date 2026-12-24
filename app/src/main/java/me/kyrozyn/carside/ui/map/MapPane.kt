@@ -219,7 +219,17 @@ fun MapPane(
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
 
-    var mapStyle by remember { mutableStateOf(MapStyle.OSM) }
+    val mapStylePrefs = remember(context) {
+        context.getSharedPreferences("carside_settings", android.content.Context.MODE_PRIVATE)
+    }
+    var mapStyle by remember {
+        val saved = mapStylePrefs.getString("standard_map_style", null)
+        val initial = saved?.let { runCatching { MapStyle.valueOf(it) }.getOrNull() } ?: MapStyle.OSM
+        mutableStateOf(initial)
+    }
+    LaunchedEffect(mapStyle) {
+        mapStylePrefs.edit().putString("standard_map_style", mapStyle.name).apply()
+    }
     var showStreetSheet by remember { mutableStateOf(false) }
     var streetLoading by remember { mutableStateOf(false) }
     var streetResult by remember { mutableStateOf<String?>(null) }

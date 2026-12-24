@@ -117,15 +117,10 @@ class DashboardViewModel(
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private val mapRotationMode = container.settingsRepository.useGpsForwardMapBearing
-        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
     private val shortcutPackages = container.settingsRepository.shortcutPackages
-        .stateIn(viewModelScope, SharingStarted.Eagerly, List(4) { null })
     private val autoModeEnabled = container.settingsRepository.autoModeEnabled
-        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
     private val autoMapEngine = container.settingsRepository.autoMapEngine
-        .stateIn(viewModelScope, SharingStarted.Eagerly, me.kyrozyn.carside.data.settings.AutoMapEngine.MAPLIBRE)
     private val googleMapsApiKey = container.settingsRepository.googleMapsApiKey
-        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val uiState: StateFlow<DashboardUiState> = combine(
         combine(
