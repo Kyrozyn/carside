@@ -31,7 +31,7 @@ data class LogEntry(
  * sehingga pengguna dapat melihat dan mendiagnosis masalah langsung di layar Head Unit.
  */
 object AppLogger {
-    private const val MAX_LOGS = 600
+    private const val MAX_LOGS = 300
     private val nextId = AtomicLong(1L)
     private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss.SSS")
     private val deque = ConcurrentLinkedDeque<LogEntry>()
@@ -77,6 +77,12 @@ object AppLogger {
         while (deque.size > MAX_LOGS) {
             deque.pollFirst()
         }
+        if (_logs.subscriptionCount.value > 0) {
+            _logs.value = deque.toList()
+        }
+    }
+
+    fun syncSnapshot() {
         _logs.value = deque.toList()
     }
 

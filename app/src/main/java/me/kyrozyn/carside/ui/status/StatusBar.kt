@@ -207,7 +207,7 @@ private fun RailShortcutIcon(
     Surface(
         shape = CircleShape,
         color = if (appIcon != null) Color.White.copy(alpha = 0.96f) else Color.White.copy(alpha = 0.10f),
-        shadowElevation = 4.dp,
+        shadowElevation = 0.dp,
         modifier = Modifier
             .size(iconSize)
             .clip(CircleShape)
@@ -262,8 +262,8 @@ fun CoolwalkTopRightCard(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(if (compact) 18.dp else 22.dp),
-        color = CardDarkBackground.copy(alpha = 0.91f),
-        shadowElevation = 12.dp,
+        color = CardDarkBackground.copy(alpha = 0.96f),
+        shadowElevation = 2.dp,
         border = BorderStroke(1.dp, CardBorderColor),
     ) {
         AnimatedContent(

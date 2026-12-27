@@ -87,6 +87,7 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -130,7 +131,6 @@ dependencies {
 
     implementation(libs.play.services.location)
     implementation(libs.play.services.maps)
-    implementation(libs.osmdroid.android)
     implementation(libs.maplibre.android)
 
     implementation(libs.okhttp)

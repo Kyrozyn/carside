@@ -16,13 +16,18 @@ import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.shareIn
 import me.kyrozyn.carside.core.AppLogger
 import me.kyrozyn.carside.domain.model.GeoLocation
 import me.kyrozyn.carside.domain.repository.LocationProvider
@@ -33,6 +38,7 @@ class FusedLocationDataSource(context: Context) : LocationProvider {
     private val appContext = context.applicationContext
     private val client = LocationServices.getFusedLocationProviderClient(appContext)
     private val locationManager = appContext.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+    private val sharingScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private val restartEpoch = MutableStateFlow(0L)
 
@@ -222,5 +228,9 @@ class FusedLocationDataSource(context: Context) : LocationProvider {
             old?.longitude == new?.longitude &&
             old?.speedMps == new?.speedMps &&
             old?.bearingDegrees == new?.bearingDegrees
-    }
+    }.shareIn(
+        scope = sharingScope,
+        started = SharingStarted.WhileSubscribed(stopTimeoutMillis = 5_000L, replayExpirationMillis = 0L),
+        replay = 1,
+    )
 }

@@ -40,7 +40,11 @@ import kotlin.coroutines.resumeWithException
 class OfflineMapsRepository(context: Context) {
 
     private val appContext = context.applicationContext
-    private val offlineManager: OfflineManager = OfflineManager.getInstance(appContext)
+    private val offlineManager: OfflineManager by lazy {
+        OfflineManager.getInstance(appContext).apply {
+            setOfflineMapboxTileCountLimit(200_000L)
+        }
+    }
     private val mainHandler = Handler(Looper.getMainLooper())
 
     /** Scope aplikasi: unduhan tidak dibatalkan saat layar offline ditutup. */

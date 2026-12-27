@@ -247,6 +247,9 @@ fun MapPane(
 
     var resumeEpoch by remember { mutableStateOf(0L) }
 
+    val cameraTilt = remember(context) {
+        if (me.kyrozyn.carside.core.DevicePerf.isLowEndDevice(context)) 0.0 else CAMERA_TILT
+    }
     val mapView = remember(context) {
         MapView(context).apply {
             addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
@@ -314,11 +317,21 @@ fun MapPane(
         }
     }
 
-    // Ganti style saat mode berubah atau saat headunit bangun dari sleep (resumeEpoch)
-    LaunchedEffect(mapStyle, locationDotBitmap, resumeEpoch) {
+    // Ganti style saat mode atau ukuran titik berubah; hindari reload penuh saat hanya resume jika style masih aktif
+    LaunchedEffect(mapStyle, locationDotBitmap) {
         val map = mapState.map ?: return@LaunchedEffect
         mapState.styleLoaded = false
         loadMapStyle(map, mapStyle, mapState, context, useOfflineStyle, locationDotBitmap)
+    }
+
+    LaunchedEffect(resumeEpoch) {
+        if (resumeEpoch == 0L) return@LaunchedEffect
+        val map = mapState.map ?: return@LaunchedEffect
+        val loaded = map.style?.isFullyLoaded == true
+        if (!loaded) {
+            mapState.styleLoaded = false
+            loadMapStyle(map, mapStyle, mapState, context, useOfflineStyle, locationDotBitmap)
+        }
     }
 
     // Update lokasi + bearing
@@ -331,7 +344,7 @@ fun MapPane(
 
         if (!mapState.styleLoaded) return@LaunchedEffect
 
-        applyLocationAndBearing(map, mapState, currentStyle)
+        applyLocationAndBearing(map, mapState, currentStyle, cameraTilt)
     }
 
     LaunchedEffect(hasLocationPermission) {
@@ -543,7 +556,7 @@ fun MapPane(
                 .padding(start = 16.dp, bottom = 16.dp),
             shape = RoundedCornerShape(21.dp),
             color = androidx.compose.ui.graphics.Color(0xFF13171F).copy(alpha = 0.90f),
-            shadowElevation = 6.dp,
+            shadowElevation = 1.dp,
             border = androidx.compose.foundation.BorderStroke(
                 1.dp,
                 androidx.compose.ui.graphics.Color.White.copy(alpha = 0.11f),
@@ -684,6 +697,7 @@ private fun applyLocationAndBearing(
     map: MapLibreMap,
     mapState: MapState,
     mode: MapStyle,
+    cameraTilt: Double = CAMERA_TILT,
 ) {
     val loc = mapState.pendingLocation ?: return
     val bearing = mapState.pendingBearing
@@ -738,7 +752,7 @@ private fun applyLocationAndBearing(
     val cameraBuilder = CameraPosition.Builder()
         .target(target)
         .bearing(cameraBearing)
-        .tilt(CAMERA_TILT)
+        .tilt(cameraTilt)
 
     if (!mapState.didInitialZoom) {
         cameraBuilder.zoom(FOLLOW_ZOOM)
@@ -792,7 +806,7 @@ private fun MapLayerSwitchButton(currentStyle: MapStyle, onClick: () -> Unit) {
         modifier = Modifier.size(44.dp),
         shape = RoundedCornerShape(50),
         color = bgColor,
-        shadowElevation = 6.dp,
+        shadowElevation = 1.dp,
         border = androidx.compose.foundation.BorderStroke(if (isGoogle) 1.5.dp else 1.dp, borderColor),
     ) {
         IconButton(onClick = onClick, modifier = Modifier.fillMaxSize()) {
@@ -829,7 +843,7 @@ private fun MapControlButton(
         modifier = Modifier.size(44.dp),
         shape = RoundedCornerShape(50),
         color = androidx.compose.ui.graphics.Color(0xFF0E1117).copy(alpha = 0.92f),
-        shadowElevation = 6.dp,
+        shadowElevation = 1.dp,
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
             androidx.compose.ui.graphics.Color.White.copy(alpha = 0.10f),

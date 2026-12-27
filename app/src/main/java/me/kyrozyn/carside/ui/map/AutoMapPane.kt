@@ -606,7 +606,7 @@ fun AutoMapPane(
                     modifier = searchBarWidthMod.height(42.dp),
                     shape = RoundedCornerShape(14.dp),
                     color = Color(0xFF13171F).copy(alpha = 0.88f),
-                    shadowElevation = 6.dp,
+                    shadowElevation = 1.dp,
                     border = androidx.compose.foundation.BorderStroke(
                         1.dp,
                         Color.White.copy(alpha = 0.11f),
@@ -831,7 +831,7 @@ fun AutoMapPane(
                         .heightIn(max = 240.dp),
                     shape = RoundedCornerShape(18.dp),
                     color = Color(0xFF13171F).copy(alpha = 0.96f),
-                    shadowElevation = 10.dp,
+                    shadowElevation = 2.dp,
                     border = androidx.compose.foundation.BorderStroke(
                         1.dp,
                         Color.White.copy(alpha = 0.11f),
@@ -995,7 +995,7 @@ fun AutoMapPane(
                 .width(42.dp),
             shape = RoundedCornerShape(21.dp),
             color = Color(0xFF13171F).copy(alpha = 0.90f),
-            shadowElevation = 6.dp,
+            shadowElevation = 1.dp,
             border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.11f)),
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1040,7 +1040,7 @@ fun AutoMapPane(
                     .padding(start = 62.dp, bottom = 12.dp, end = rightOverlayWidthDp + 8.dp),
                 shape = RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
-                shadowElevation = 10.dp,
+                shadowElevation = 2.dp,
                 border = androidx.compose.foundation.BorderStroke(
                     1.dp,
                     MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
@@ -1288,7 +1288,7 @@ fun AutoMapPane(
                         bottomEnd = 20.dp,
                     ),
                     color = Color(0xFF0B6B46),
-                    shadowElevation = 10.dp,
+                    shadowElevation = 2.dp,
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
@@ -1373,7 +1373,7 @@ fun AutoMapPane(
                     .widthIn(min = 240.dp, max = 300.dp),
                 shape = RoundedCornerShape(22.dp),
                 color = Color(0xFF0D1016).copy(alpha = 0.94f),
-                shadowElevation = 10.dp,
+                shadowElevation = 2.dp,
                 border = androidx.compose.foundation.BorderStroke(
                     1.dp,
                     Color.White.copy(alpha = 0.10f),
@@ -1575,7 +1575,8 @@ private fun MapLibreEngine(
         val loc = userLocation ?: return@LaunchedEffect
         val latLng = MlLatLng(loc.latitude, loc.longitude)
         val targetZoom = if (isNavigating) 18.0 else 17.0
-        val targetTilt = if (isNavigating) 50.0 else (if (bearing > 0f) 25.0 else 0.0)
+        val isLowEnd = me.kyrozyn.carside.core.DevicePerf.isLowEndDevice(context)
+        val targetTilt = if (isLowEnd) 0.0 else if (isNavigating) 50.0 else (if (bearing > 0f) 25.0 else 0.0)
         val targetBearing = if (isNavigating) effectiveBearing.toDouble() else bearing.toDouble()
         val cameraPosition = MlCameraPosition.Builder()
             .target(latLng)
@@ -1611,11 +1612,12 @@ private fun MapLibreEngine(
                 lastCameraLatLng = GmsLatLng(loc.latitude, loc.longitude)
 
                 val currentZoom = map.cameraPosition.zoom.coerceIn(10.0, 18.5)
+                val isLowEnd = me.kyrozyn.carside.core.DevicePerf.isLowEndDevice(context)
                 val cameraPosition = MlCameraPosition.Builder()
                     .target(MlLatLng(loc.latitude, loc.longitude))
                     .zoom(currentZoom)
                     .bearing(targetBearing.toDouble())
-                    .tilt(if (targetBearing > 0f) 25.0 else 0.0)
+                    .tilt(if (!isLowEnd && targetBearing > 0f) 25.0 else 0.0)
                     .build()
                 map.animateCamera(MlCameraUpdateFactory.newCameraPosition(cameraPosition), 800)
                 onCameraCenterChanged(GmsLatLng(loc.latitude, loc.longitude))
@@ -1633,14 +1635,23 @@ private fun MapLibreEngine(
                 route.points.firstOrNull() ?: GmsLatLng(-6.1754, 106.8272)
             }
 
+            val movedMeters = lastCameraLatLng?.let {
+                distanceMetersBetween(it.latitude, it.longitude, navTarget.latitude, navTarget.longitude)
+            } ?: Double.MAX_VALUE
+            val angleDiff = kotlin.math.abs(((effectiveBearing - lastCameraBearing + 540f) % 360f) - 180f)
+            if (movedMeters < 2.5 && angleDiff < 4.0f) return@LaunchedEffect
+
+            lastCameraBearing = effectiveBearing
+            lastCameraLatLng = navTarget
+            val isLowEnd = me.kyrozyn.carside.core.DevicePerf.isLowEndDevice(context)
             val navZoom = map.cameraPosition.zoom.coerceIn(16.0, 19.0)
             val cameraPosition = MlCameraPosition.Builder()
                 .target(MlLatLng(navTarget.latitude, navTarget.longitude))
                 .zoom(navZoom)
                 .bearing(effectiveBearing.toDouble())
-                .tilt(50.0)
+                .tilt(if (isLowEnd) 20.0 else 50.0)
                 .build()
-            map.animateCamera(MlCameraUpdateFactory.newCameraPosition(cameraPosition), 750)
+            map.animateCamera(MlCameraUpdateFactory.newCameraPosition(cameraPosition), if (isLowEnd) 400 else 750)
             onCameraCenterChanged(navTarget)
         }
     }
@@ -1916,7 +1927,8 @@ private fun GoogleMapsOfficialEngine(
         val loc = userLocation ?: return@LaunchedEffect
         val latLng = GmsLatLng(loc.latitude, loc.longitude)
         val targetZoom = if (isNavigating) 18.5f else 17.0f
-        val targetTilt = if (isNavigating) 55f else (if (bearing > 0f) 25f else 0f)
+        val isLowEnd = me.kyrozyn.carside.core.DevicePerf.isLowEndDevice(context)
+        val targetTilt = if (isLowEnd) 0f else if (isNavigating) 55f else (if (bearing > 0f) 25f else 0f)
         val targetBearing = if (isNavigating) effectiveBearing else bearing
         val cameraPosition = GmsCameraPosition.Builder()
             .target(latLng)
@@ -2018,26 +2030,36 @@ private fun GoogleMapsOfficialEngine(
                         val latLng = GmsLatLng(loc.latitude, loc.longitude)
                         lastCameraLatLng = latLng
                         val currentZoom = map.cameraPosition.zoom.coerceIn(10f, 18.5f)
+                        val isLowEnd = me.kyrozyn.carside.core.DevicePerf.isLowEndDevice(context)
                         val cameraPosition = GmsCameraPosition.Builder()
                             .target(latLng)
                             .zoom(currentZoom)
                             .bearing(targetBearing)
-                            .tilt(if (targetBearing > 0f) 25f else 0f)
+                            .tilt(if (!isLowEnd && targetBearing > 0f) 25f else 0f)
                             .build()
-                        map.animateCamera(GmsCameraUpdateFactory.newCameraPosition(cameraPosition), 750, null)
+                        map.animateCamera(GmsCameraUpdateFactory.newCameraPosition(cameraPosition), if (isLowEnd) 400 else 750, null)
                         onCameraCenterChanged(latLng)
                     }
                 }
             } else if (isNavigating && activeRoute != null && navTarget != null) {
-                val navZoom = map.cameraPosition.zoom.coerceIn(16.0f, 19.0f)
-                val cameraPosition = GmsCameraPosition.Builder()
-                    .target(navTarget)
-                    .zoom(navZoom)
-                    .bearing(effectiveBearing)
-                    .tilt(55f)
-                    .build()
-                map.animateCamera(GmsCameraUpdateFactory.newCameraPosition(cameraPosition), 750, null)
-                onCameraCenterChanged(navTarget)
+                val movedMeters = lastCameraLatLng?.let {
+                    distanceMetersBetween(it.latitude, it.longitude, navTarget.latitude, navTarget.longitude)
+                } ?: Double.MAX_VALUE
+                val angleDiff = kotlin.math.abs(((effectiveBearing - lastCameraBearing + 540f) % 360f) - 180f)
+                if (movedMeters >= 2.5 || angleDiff >= 4.0f) {
+                    lastCameraBearing = effectiveBearing
+                    lastCameraLatLng = navTarget
+                    val isLowEnd = me.kyrozyn.carside.core.DevicePerf.isLowEndDevice(context)
+                    val navZoom = map.cameraPosition.zoom.coerceIn(16.0f, 19.0f)
+                    val cameraPosition = GmsCameraPosition.Builder()
+                        .target(navTarget)
+                        .zoom(navZoom)
+                        .bearing(effectiveBearing)
+                        .tilt(if (isLowEnd) 20f else 55f)
+                        .build()
+                    map.animateCamera(GmsCameraUpdateFactory.newCameraPosition(cameraPosition), if (isLowEnd) 400 else 750, null)
+                    onCameraCenterChanged(navTarget)
+                }
             }
         }
 
@@ -2479,7 +2501,7 @@ private fun FloatingControlIconButton(
         modifier = Modifier.size(42.dp),
         shape = CircleShape,
         color = containerColor,
-        shadowElevation = 6.dp,
+        shadowElevation = 1.dp,
         border = androidx.compose.foundation.BorderStroke(
             width = if (isActive) 1.5.dp else 1.dp,
             color = if (isActive) Color(0xFF18E0FF).copy(alpha = 0.85f) else Color.White.copy(alpha = 0.10f),

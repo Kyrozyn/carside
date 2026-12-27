@@ -1,14 +1,11 @@
 package me.kyrozyn.carside
 
-import android.annotation.SuppressLint
 import android.app.Application
 import coil.Coil
 import coil.ImageLoader
 import me.kyrozyn.carside.di.AppContainer
 import okhttp3.OkHttpClient
 import org.maplibre.android.MapLibre
-import org.maplibre.android.offline.OfflineManager
-import org.osmdroid.config.Configuration
 
 class CarsideApplication : Application() {
 
@@ -20,8 +17,6 @@ class CarsideApplication : Application() {
         setupCrashHandler()
         me.kyrozyn.carside.core.AppLogger.i("App", "Carside Application dimulai")
         MapLibre.getInstance(this)
-        OfflineManager.getInstance(this).setOfflineMapboxTileCountLimit(200_000L)
-        initOsmdroid()
         initCoil()
         container = AppContainer(this)
         me.kyrozyn.carside.core.GoogleMapsHelper.init(this)
@@ -54,15 +49,5 @@ class CarsideApplication : Application() {
                 .okHttpClient(http)
                 .build(),
         )
-    }
-
-    @SuppressLint("DiscouragedApi")
-    private fun initOsmdroid() {
-        val prefs = getSharedPreferences("osmdroid", MODE_PRIVATE)
-        Configuration.getInstance().load(this, prefs)
-        @Suppress("DEPRECATION")
-        val versionName = packageManager.getPackageInfo(packageName, 0).versionName ?: "1.0"
-        Configuration.getInstance().userAgentValue =
-            "$packageName/$versionName (Carside; OpenStreetMap — https://www.openstreetmap.org/copyright)"
     }
 }

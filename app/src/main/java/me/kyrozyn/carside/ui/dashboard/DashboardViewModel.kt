@@ -219,8 +219,13 @@ class DashboardViewModel(
     init {
         viewModelScope.launch {
             while (isActive) {
-                delay(1_000)
-                _clock.value = formatTime()
+                val now = LocalTime.now()
+                val formatted = now.format(timeFormatter)
+                if (_clock.value != formatted) {
+                    _clock.value = formatted
+                }
+                val delayMs = ((60 - now.second) * 1_000L - (now.nano / 1_000_000L)).coerceIn(250L, 60_000L)
+                delay(delayMs)
             }
         }
 

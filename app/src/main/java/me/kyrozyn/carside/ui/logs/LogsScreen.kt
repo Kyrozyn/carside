@@ -78,6 +78,9 @@ fun LogsScreen(
 ) {
     BackHandler(onBack = onBack)
     val context = LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        AppLogger.syncSnapshot()
+    }
     val allLogs by AppLogger.logs.collectAsStateWithLifecycle()
 
     var selectedFilter by remember { mutableStateOf<LogLevel?>(null) }

@@ -16,10 +16,6 @@
 -keep class com.google.android.gms.location.** { *; }
 -dontwarn com.google.android.gms.**
 
-# Osmdroid (jika digunakan)
--keep class org.osmdroid.** { *; }
--dontwarn org.osmdroid.**
-
 # OkHttp & Okio
 -dontwarn okhttp3.**
 -dontwarn okio.**

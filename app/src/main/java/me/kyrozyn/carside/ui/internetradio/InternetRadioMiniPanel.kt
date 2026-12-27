@@ -52,8 +52,8 @@ fun InternetRadioMiniPanel(
     Surface(
         modifier = modifier.fillMaxSize(),
         shape = RoundedCornerShape(24.dp),
-        color = Color.Transparent,
-        shadowElevation = 10.dp,
+        color = Color(0xFF0D1B2A),
+        shadowElevation = 2.dp,
         border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
         tonalElevation = 0.dp,
     ) {

@@ -206,11 +206,15 @@ private fun rememberFullscreenPositionMs(state: MediaPlaybackState): Long {
 private fun AlbumArtThumbnail(albumArtUri: String?, modifier: Modifier) {
     if (!albumArtUri.isNullOrBlank()) {
         val context = LocalContext.current
-        SubcomposeAsyncImage(
-            model = ImageRequest.Builder(context)
+        val request = remember(albumArtUri, context) {
+            ImageRequest.Builder(context)
                 .data(albumArtUri)
-                .crossfade(true)
-                .build(),
+                .size(256, 256)
+                .crossfade(false)
+                .build()
+        }
+        SubcomposeAsyncImage(
+            model = request,
             contentDescription = null,
             modifier = modifier,
             contentScale = ContentScale.Crop,

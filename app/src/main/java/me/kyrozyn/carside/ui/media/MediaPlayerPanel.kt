@@ -113,8 +113,8 @@ fun MediaPlayerPanel(
     Surface(
         modifier = modifier.fillMaxSize(),
         shape = RoundedCornerShape(22.dp),
-        color = MediaCardBase.copy(alpha = 0.93f),
-        shadowElevation = 12.dp,
+        color = MediaCardBase.copy(alpha = 0.96f),
+        shadowElevation = 2.dp,
         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.11f)),
     ) {
         androidx.compose.foundation.layout.BoxWithConstraints(
@@ -389,15 +389,10 @@ fun MediaPlayerPanel(
                             modifier = Modifier
                                 .width(playWidth)
                                 .height(playHeight)
-                                .scale(playScale)
-                                .shadow(
-                                    elevation = 10.dp,
-                                    shape = RoundedCornerShape(playHeight / 2),
-                                    ambientColor = accentColor.copy(alpha = 0.45f),
-                                    spotColor = accentColor.copy(alpha = 0.65f),
-                                ),
+                                .scale(playScale),
                             shape = RoundedCornerShape(playHeight / 2),
                             color = accentColor,
+                            shadowElevation = 2.dp,
                         ) {
                             IconButton(
                                 onClick = {
@@ -523,11 +518,13 @@ private fun AlbumArtThumbnail(
                 )
             }
         } else {
-            val request = ImageRequest.Builder(context)
-                .data(albumArtUri)
-                .crossfade(true)
-                .allowHardware(false)
-                .build()
+            val request = remember(albumArtUri, context) {
+                ImageRequest.Builder(context)
+                    .data(albumArtUri)
+                    .size(192, 192)
+                    .crossfade(false)
+                    .build()
+            }
             SubcomposeAsyncImage(
                 model = request,
                 contentDescription = "Album art",
@@ -577,17 +574,21 @@ private fun WavyMediaProgressBar(
     var dragFraction by remember { mutableFloatStateOf(-1f) }
     val shownProgress = if (dragFraction >= 0f) dragFraction else progress
 
-    val infiniteTransition = rememberInfiniteTransition(label = "wavyPhase")
-    val animatedPhase by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2f * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1400, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "wavePhase",
-    )
-    val phase = if (isPlaying) animatedPhase else 0f
+    val phase = if (isPlaying) {
+        val infiniteTransition = rememberInfiniteTransition(label = "wavyPhase")
+        val animatedPhase by infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2f * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1600, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "wavePhase",
+        )
+        animatedPhase
+    } else {
+        0f
+    }
 
     val interactionModifier = if (canSeek) {
         modifier
@@ -639,7 +640,7 @@ private fun WavyMediaProgressBar(
             val amplitude = if (isPlaying) 3.4.dp.toPx() else 0f
             val wavelength = 22.dp.toPx()
             val path = Path()
-            val stepPx = 3f
+            val stepPx = 7f
             var x = 0f
             while (x <= activeEndX) {
                 val angle = (x / wavelength) * (2f * PI.toFloat()) - phase

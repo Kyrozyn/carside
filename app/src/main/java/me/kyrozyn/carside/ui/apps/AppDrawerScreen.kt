@@ -1,6 +1,8 @@
 package me.kyrozyn.carside.ui.apps
 
 import android.content.pm.PackageManager
+import android.util.LruCache
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -154,16 +156,28 @@ fun AppDrawerScreen(
     }
 }
 
+private val appIconCache = LruCache<String, ImageBitmap>(120)
+
 @Composable
 private fun AppGridItem(
     app: LaunchableApp,
     packageManager: PackageManager,
     onClick: () -> Unit,
 ) {
-    val iconBitmap = remember(app.packageName) {
-        runCatching {
-            packageManager.getApplicationIcon(app.packageName).toBitmap(96, 96)
-        }.getOrNull()
+    var iconBitmap by remember(app.packageName) { mutableStateOf(appIconCache.get(app.packageName)) }
+
+    LaunchedEffect(app.packageName) {
+        if (iconBitmap == null) {
+            val loaded = withContext(Dispatchers.Default) {
+                runCatching {
+                    packageManager.getApplicationIcon(app.packageName).toBitmap(96, 96).asImageBitmap()
+                }.getOrNull()
+            }
+            if (loaded != null) {
+                appIconCache.put(app.packageName, loaded)
+                iconBitmap = loaded
+            }
+        }
     }
 
     Column(
@@ -178,9 +192,10 @@ private fun AppGridItem(
             modifier = Modifier.size(52.dp),
             contentAlignment = Alignment.Center,
         ) {
-            if (iconBitmap != null) {
+            val bmp = iconBitmap
+            if (bmp != null) {
                 Image(
-                    bitmap = iconBitmap.asImageBitmap(),
+                    bitmap = bmp,
                     contentDescription = null,
                     modifier = Modifier
                         .size(48.dp)

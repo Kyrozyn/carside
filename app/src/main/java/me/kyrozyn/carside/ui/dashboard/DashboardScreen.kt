@@ -268,8 +268,8 @@ fun DashboardScreen(
                     .padding(top = 12.dp),
                 shape = RoundedCornerShape(24.dp),
                 color = Color(0xFF101319).copy(alpha = 0.94f),
-                tonalElevation = 4.dp,
-                shadowElevation = 6.dp,
+                tonalElevation = 1.dp,
+                shadowElevation = 2.dp,
             ) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
                     Text(
