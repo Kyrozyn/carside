@@ -2,6 +2,7 @@ package me.kyrozyn.carside.data.trip
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -11,6 +12,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import me.kyrozyn.carside.core.geo.haversineMeters
 import me.kyrozyn.carside.data.db.dao.TripDao
 import me.kyrozyn.carside.data.db.entity.TripEntity
@@ -65,6 +67,7 @@ class TripTracker(
         val speedMps: Float?,
     )
 
+    @Synchronized
     fun setTrackingEnabled(enabled: Boolean) {
         trackingEnabled = enabled
         if (enabled) {
@@ -134,9 +137,14 @@ class TripTracker(
             if (!trackingEnabled) return@withLock null
             val acc = loc.accuracyMeters
             if (acc != null && acc > MAX_ACCURACY_METERS) return@withLock null
+            val now = System.currentTimeMillis()
+            if ((phase == TripTrackerPhase.Active || phase == TripTrackerPhase.Cooldown) &&
+                isUnrealisticJumpLocked(now, loc)
+            ) {
+                return@withLock null
+            }
             lastKnownLocation = loc
 
-            val now = System.currentTimeMillis()
             val speed = loc.speedMps ?: 0f
             val fastEnough = speed >= MIN_START_SPEED_MPS
 
@@ -212,14 +220,21 @@ class TripTracker(
         )
     }
 
+    private fun isUnrealisticJumpLocked(now: Long, loc: GeoLocation): Boolean {
+        val prevLat = lastLat ?: return false
+        val prevLon = lastLon ?: return false
+        val d = haversineMeters(prevLat, prevLon, loc.latitude, loc.longitude)
+        val dtSec = ((now - lastPointEpochMs).coerceAtLeast(1_000L)) / 1000.0
+        return d > MAX_SINGLE_JUMP_METERS && (d / dtSec) > MAX_REALISTIC_SPEED_MPS
+    }
+
     private fun addPointIfNeeded(now: Long, loc: GeoLocation, speed: Float) {
         val prevLat = lastLat ?: return
         val prevLon = lastLon ?: return
-        val d = haversineMeters(prevLat, prevLon, loc.latitude, loc.longitude)
-        val dtSec = ((now - lastPointEpochMs).coerceAtLeast(1_000L)) / 1000.0
-        if (d > MAX_SINGLE_JUMP_METERS && (d / dtSec) > MAX_REALISTIC_SPEED_MPS) {
+        if (isUnrealisticJumpLocked(now, loc)) {
             return
         }
+        val d = haversineMeters(prevLat, prevLon, loc.latitude, loc.longitude)
 
         val sp = loc.speedMps ?: speed
         if (sp in 0f..MAX_REALISTIC_SPEED_MPS && sp > maxSpeedMps) maxSpeedMps = sp
@@ -289,7 +304,9 @@ class TripTracker(
 
     private suspend fun persistTripSnapshot(snapshot: Pair<TripEntity, List<TripPointEntity>>?) {
         if (snapshot == null) return
-        runCatching { tripDao.insertTripWithPoints(snapshot.first, snapshot.second) }
+        withContext(NonCancellable) {
+            runCatching { tripDao.insertTripWithPoints(snapshot.first, snapshot.second) }
+        }
     }
 
     private fun clearTripBuffers() {

@@ -99,7 +99,7 @@ class SystemMediaSessionRepository(
     private fun ensureActiveSessionsListenerRegistered() {
         if (activeSessionsListenerRegistered) return
         try {
-            sessionManager.addOnActiveSessionsChangedListener(activeSessionsListener, listenerComponent)
+            sessionManager.addOnActiveSessionsChangedListener(activeSessionsListener, listenerComponent, mainHandler)
             activeSessionsListenerRegistered = true
         } catch (_: SecurityException) {
             activeSessionsListenerRegistered = false
@@ -587,7 +587,11 @@ class SystemMediaSessionRepository(
                 }
                 if (savedUri != null) {
                     val cur = _playbackState.value
-                    if ("${cur.sourcePackageName}|${cur.track.title}|${cur.track.artist}" == trackKey) {
+                    val curArt = cur.track.albumArtUri
+                    val canApplyCachedArt = curArt == null ||
+                        curArt == fallbackUri ||
+                        curArt.contains("carside_now_playing_art_")
+                    if ("${cur.sourcePackageName}|${cur.track.title}|${cur.track.artist}" == trackKey && canApplyCachedArt) {
                         lastArtSignature = sig
                         lastArtUri = savedUri
                         _playbackState.value = cur.copy(

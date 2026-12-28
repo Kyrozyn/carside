@@ -65,7 +65,9 @@ class OfflineMapsRepository(context: Context) {
             return
         }
         val mapped = list.mapNotNull { region ->
-            runCatching { mapRegionToInfo(region) }.getOrNull()
+            runCatching { mapRegionToInfo(region) }
+                .onFailure { if (it is CancellationException) throw it }
+                .getOrNull()
         }
         _regions.value = mapped.sortedBy { it.name }
     }

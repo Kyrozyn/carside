@@ -1,6 +1,7 @@
 package me.kyrozyn.carside.data.internetradio
 
 import android.content.Context
+import android.os.Handler
 import android.os.Looper
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -33,6 +34,7 @@ class InternetRadioControllerImpl(
 ) : InternetRadioController {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     private val _state = MutableStateFlow(
         InternetRadioState(
@@ -41,7 +43,11 @@ class InternetRadioControllerImpl(
     )
     override val state: StateFlow<InternetRadioState> = _state.asStateFlow()
 
+    @Volatile
+    private var playerInitialized = false
+
     private val player: ExoPlayer by lazy {
+        playerInitialized = true
         val audioAttributes = AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
@@ -197,13 +203,21 @@ class InternetRadioControllerImpl(
     }
 
     override fun release() {
-        ensureOnMain {
-            reconnectJob?.cancel()
-            reconnectJob = null
-            reconnectAttempts = 0
-            runCatching { player.release() }
-        }
+        refreshJob?.cancel()
+        refreshJob = null
+        reconnectJob?.cancel()
+        reconnectJob = null
+        reconnectAttempts = 0
         scope.cancel()
+        if (playerInitialized) {
+            if (Looper.myLooper() == Looper.getMainLooper()) {
+                runCatching { player.release() }
+            } else {
+                mainHandler.post {
+                    runCatching { player.release() }
+                }
+            }
+        }
     }
 
     private val playerListener = object : Player.Listener {
@@ -218,7 +232,9 @@ class InternetRadioControllerImpl(
                     _state.value = current.copy(isBuffering = false, errorMessage = null)
                 }
                 Player.STATE_ENDED, Player.STATE_IDLE -> {
-                    _state.value = current.copy(isBuffering = false)
+                    if (reconnectJob?.isActive != true) {
+                        _state.value = current.copy(isBuffering = false)
+                    }
                 }
             }
         }
@@ -245,6 +261,8 @@ class InternetRadioControllerImpl(
                     }
                 }
             } else {
+                reconnectJob?.cancel()
+                reconnectJob = null
                 _state.value = _state.value.copy(
                     errorMessage = error.message ?: "Playback error",
                     isBuffering = false,

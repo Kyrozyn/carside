@@ -265,9 +265,12 @@ class MainActivity : ComponentActivity() {
                             onKelolaDownloadMaps = { settingsOfflineMaps = true },
                             onOpenLauncherSettings = {
                                 val homeIntent = Intent(Settings.ACTION_HOME_SETTINGS)
-                                if (homeIntent.resolveActivity(packageManager) != null) {
-                                    runCatching { startActivity(homeIntent) }
+                                val launchedHome = if (homeIntent.resolveActivity(packageManager) != null) {
+                                    runCatching { startActivity(homeIntent) }.isSuccess
                                 } else {
+                                    false
+                                }
+                                if (!launchedHome) {
                                     runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) }
                                 }
                             },
@@ -382,7 +385,7 @@ class MainActivity : ComponentActivity() {
             launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
             runCatching { startActivity(launchIntent) }
         } else {
-            BluetoothMusicHelper.launchTarget(this, target)
+            runCatching { BluetoothMusicHelper.launchTarget(this, target) }
         }
     }
 
