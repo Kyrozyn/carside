@@ -127,6 +127,7 @@ import me.kyrozyn.carside.core.AppLogger
 import me.kyrozyn.carside.core.AutoPlaceResult
 import me.kyrozyn.carside.core.AutoRouteResult
 import me.kyrozyn.carside.core.GoogleMapsHelper
+import me.kyrozyn.carside.core.RouteTrafficSpeed
 import me.kyrozyn.carside.data.navigation.AutoNavState
 import me.kyrozyn.carside.data.navigation.AutoNavigationManager
 import me.kyrozyn.carside.data.settings.AutoMapEngine
@@ -151,6 +152,10 @@ import org.maplibre.geojson.Point
 
 private const val SOURCE_ACTIVE_ROUTE = "auto-active-route-source"
 private const val LAYER_ACTIVE_ROUTE = "auto-active-route-layer"
+private const val SOURCE_TRAFFIC_SLOW = "auto-traffic-slow-source"
+private const val LAYER_TRAFFIC_SLOW = "auto-traffic-slow-layer"
+private const val SOURCE_TRAFFIC_JAM = "auto-traffic-jam-source"
+private const val LAYER_TRAFFIC_JAM = "auto-traffic-jam-layer"
 private const val SOURCE_PASSED_ROUTE = "auto-passed-route-source"
 private const val LAYER_PASSED_ROUTE = "auto-passed-route-layer"
 private const val SOURCE_ALT_ROUTE_PREFIX = "auto-alt-route-source-"
@@ -163,6 +168,10 @@ private const val LAYER_DEST = "auto-dest-layer"
 private const val ICON_NAV_ARROW = "icon-nav-arrow"
 private const val ICON_LOCATION_DOT = "icon-location-dot"
 private const val ICON_DEST_PIN = "icon-dest-pin"
+
+private const val COLOR_ROUTE_NORMAL = "#1A73E8"
+private const val COLOR_ROUTE_SLOW = "#F9AB00"
+private const val COLOR_ROUTE_JAM = "#D93025"
 
 private enum class AutoMapVisualMode {
     LIGHT,
@@ -426,9 +435,16 @@ fun AutoMapPane(
     }
 
     var isRerouting by remember { mutableStateOf(false) }
+    var offRouteConsecutiveCount by remember { mutableStateOf(0) }
+    var wrongWayConsecutiveCount by remember { mutableStateOf(0) }
+    LaunchedEffect(activeRoute, isNavigating) {
+        offRouteConsecutiveCount = 0
+        wrongWayConsecutiveCount = 0
+    }
 
     // Sinkronkan progres titik polyline & step secara otomatis ketika posisi GPS maju,
-    // hentikan navigasi bila sudah sampai di tujuan (< 20m), serta reroute bila keluar jalur (> 85m).
+    // hentikan navigasi bila sudah sampai di tujuan (< 20m), serta reroute moderat (hemat kuota)
+    // bila keluar jalur (> 50m selama 2 fix berturut-turut / > 90m langsung) atau melawan arah.
     // PENTING: Panggilan jaringan reroute dijalankan di coroutineScope terpisah agar tidak ter-cancel
     // saat LaunchedEffect restart karena update userLocation tiap 1 detik.
     LaunchedEffect(isNavigating, activeRoute, userLocation, routeProgress) {
@@ -444,32 +460,68 @@ fun AutoMapPane(
                 autoNavigationManager?.stopNavigation()
                 return@LaunchedEffect
             }
-            autoNavigationManager?.updateProgress(
-                passedPointIndex = progress.segmentIndex,
-                stepIndex = progress.stepIndex,
-            )
+            if (progress.offRouteDistanceMeters <= 45.0) {
+                autoNavigationManager?.updateProgress(
+                    passedPointIndex = progress.segmentIndex,
+                    stepIndex = progress.stepIndex,
+                )
+            }
+
+            val acc = userLocation.accuracyMeters ?: 0f
+            val hasUsableFix = acc <= 45f || progress.offRouteDistanceMeters > 100.0
+            if (hasUsableFix && progress.offRouteDistanceMeters > 50.0) {
+                offRouteConsecutiveCount++
+            } else if (progress.offRouteDistanceMeters <= 40.0) {
+                offRouteConsecutiveCount = 0
+            }
+
+            val speedMps = userLocation.speedMps ?: 0f
+            val gpsBearing = userLocation.bearingDegrees
+            val headingDelta = if (gpsBearing != null) {
+                kotlin.math.abs(((gpsBearing - progress.segmentBearing + 540f) % 360f) - 180f)
+            } else {
+                0f
+            }
+            if (hasUsableFix && speedMps >= 3.0f && gpsBearing != null && headingDelta > 125f && progress.offRouteDistanceMeters > 15.0) {
+                wrongWayConsecutiveCount++
+            } else {
+                wrongWayConsecutiveCount = 0
+            }
+
             val now = System.currentTimeMillis()
-            val destPlace = selectedPlace
+            val destLatLng = selectedPlace?.latLng ?: route.points.lastOrNull()
+            val shouldReroute = offRouteConsecutiveCount >= 2 ||
+                progress.offRouteDistanceMeters > 90.0 ||
+                wrongWayConsecutiveCount >= 4
             if (
-                progress.offRouteDistanceMeters > 85.0 &&
-                destPlace != null &&
-                now - lastRerouteAtMs > 12_000L &&
+                shouldReroute &&
+                destLatLng != null &&
+                now - lastRerouteAtMs > 8_000L &&
                 !isCalculatingRoute &&
                 !isRerouting
             ) {
                 lastRerouteAtMs = now
                 isRerouting = true
                 val origin = GmsLatLng(userLocation.latitude, userLocation.longitude)
+                val originHeading = userLocation.bearingDegrees?.takeIf { speedMps >= 2.0f }
+                val offDistInt = progress.offRouteDistanceMeters.toInt()
                 coroutineScope.launch {
                     try {
-                        AppLogger.i("AutoNav", "Keluar jalur (${progress.offRouteDistanceMeters.toInt()}m), menghitung rute ulang...")
+                        AppLogger.i("AutoNav", "Keluar jalur (${offDistInt}m, salahArah=$wrongWayConsecutiveCount), menghitung rute ulang...")
                         val newRoutes = GoogleMapsHelper.getRoutes(
-                            origin,
-                            destPlace.latLng,
-                            effectiveApiKey,
+                            origin = origin,
+                            destination = destLatLng,
+                            apiKey = effectiveApiKey,
+                            originHeadingDegrees = originHeading,
+                            computeAlternatives = false,
                         )
                         if (newRoutes.isNotEmpty()) {
+                            offRouteConsecutiveCount = 0
+                            wrongWayConsecutiveCount = 0
                             autoNavigationManager?.updateReroutedNavigation(newRoutes)
+                            AppLogger.i("AutoNav", "Rute ulang berhasil diterapkan.")
+                        } else {
+                            AppLogger.w("AutoNav", "Rute ulang mengembalikan hasil kosong, akan mencoba lagi setelah cooldown.")
                         }
                     } finally {
                         isRerouting = false
@@ -493,6 +545,10 @@ fun AutoMapPane(
         } else {
             emptyList()
         }
+    }
+
+    val trafficSegments = remember(activeRoute, isNavigating, routeProgress) {
+        extractTrafficSegments(activeRoute, isNavigating, routeProgress)
     }
 
     // Snap-to-road: saat kendaraan berada di jalur (< 25m dari polyline), kunci posisi visual panah
@@ -548,6 +604,7 @@ fun AutoMapPane(
                 activeRoute = activeRoute,
                 remainingRoutePoints = remainingRoutePoints,
                 passedRoutePoints = passedRoutePoints,
+                trafficSegments = trafficSegments,
                 currentStepIndex = currentStepIndex,
                 isTrafficEnabled = isTrafficEnabled,
                 isSatellite = isSatellite,
@@ -574,6 +631,7 @@ fun AutoMapPane(
                 activeRoute = activeRoute,
                 remainingRoutePoints = remainingRoutePoints,
                 passedRoutePoints = passedRoutePoints,
+                trafficSegments = trafficSegments,
                 currentStepIndex = currentStepIndex,
                 isTrafficEnabled = isTrafficEnabled,
                 isSatellite = isSatellite,
@@ -870,6 +928,7 @@ fun AutoMapPane(
                                                     startLatLng,
                                                     place.latLng,
                                                     effectiveApiKey,
+                                                    originHeadingDegrees = userLocation?.let { loc -> loc.bearingDegrees?.takeIf { (loc.speedMps ?: 0f) >= 2.0f } },
                                                 )
                                                 autoNavigationManager?.setPreviewRoutes(place, routes)
                                                 isCalculatingRoute = false
@@ -1234,6 +1293,7 @@ fun AutoMapPane(
                                         startLatLng,
                                         place.latLng,
                                         effectiveApiKey,
+                                        originHeadingDegrees = userLocation?.let { loc -> loc.bearingDegrees?.takeIf { (loc.speedMps ?: 0f) >= 2.0f } },
                                     )
                                     autoNavigationManager?.setPreviewRoutes(place, routes)
                                     isCalculatingRoute = false
@@ -1346,6 +1406,38 @@ fun AutoMapPane(
                         }
                     }
                 }
+
+                if (isRerouting) {
+                    Spacer(Modifier.height(6.dp))
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color(0xFF13171F).copy(alpha = 0.94f),
+                        shadowElevation = 2.dp,
+                        border = androidx.compose.foundation.BorderStroke(
+                            1.dp,
+                            Color(0xFF2CE8FF).copy(alpha = 0.45f),
+                        ),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(14.dp),
+                                strokeWidth = 2.dp,
+                                color = Color(0xFF2CE8FF),
+                            )
+                            Text(
+                                text = "Menghitung ulang rute...",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = Color.White,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
             }
 
             // 2. KARTU STATUS PERJALANAN / ETA CARD (Pojok Kiri Bawah ala Android Auto Coolwalk)
@@ -1364,6 +1456,16 @@ fun AutoMapPane(
                 } catch (e: Exception) {
                     ""
                 }
+            }
+            val trafficRatio = if (route.staticDurationSeconds > 0L) {
+                route.durationSeconds.toDouble() / route.staticDurationSeconds.toDouble()
+            } else {
+                1.0
+            }
+            val etaDurationColor = when {
+                trafficRatio >= 1.60 -> Color(0xFFF87171)
+                trafficRatio >= 1.25 -> Color(0xFFFBBF24)
+                else -> Color(0xFF34D399)
             }
 
             Surface(
@@ -1388,7 +1490,7 @@ fun AutoMapPane(
                             text = dynamicDurationText,
                             fontSize = 22.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF34D399),
+                            color = etaDurationColor,
                         )
                         val metaLine = buildString {
                             append(dynamicDistanceText)
@@ -1490,6 +1592,7 @@ private fun MapLibreEngine(
     activeRoute: AutoRouteResult?,
     remainingRoutePoints: List<GmsLatLng>,
     passedRoutePoints: List<GmsLatLng>,
+    trafficSegments: TrafficColoredSegments = TrafficColoredSegments(),
     currentStepIndex: Int,
     isTrafficEnabled: Boolean,
     isSatellite: Boolean,
@@ -1717,13 +1820,15 @@ private fun MapLibreEngine(
         }
     }
 
-    // Perbarui garis aktif & garis abu-abu redup yang sudah dilewati saat navigasi
-    LaunchedEffect(mapRef, isStyleLoaded, availableRoutes, selectedRouteIndex, isNavigating, remainingRoutePoints, passedRoutePoints) {
+    // Perbarui garis aktif, segmen macet (kuning/merah), & garis abu-abu redup yang sudah dilewati saat navigasi
+    LaunchedEffect(mapRef, isStyleLoaded, availableRoutes, selectedRouteIndex, isNavigating, remainingRoutePoints, passedRoutePoints, trafficSegments) {
         val map = mapRef ?: return@LaunchedEffect
         if (!isStyleLoaded) return@LaunchedEffect
         val style = map.style ?: return@LaunchedEffect
 
         val activeSource = style.getSource(SOURCE_ACTIVE_ROUTE) as? GeoJsonSource
+        val slowSource = style.getSource(SOURCE_TRAFFIC_SLOW) as? GeoJsonSource
+        val jamSource = style.getSource(SOURCE_TRAFFIC_JAM) as? GeoJsonSource
         val passedSource = style.getSource(SOURCE_PASSED_ROUTE) as? GeoJsonSource
         val pointsToDraw = if (isNavigating) {
             remainingRoutePoints
@@ -1737,6 +1842,16 @@ private fun MapLibreEngine(
         } else {
             activeSource?.setGeoJson(FeatureCollection.fromFeatures(emptyList()))
         }
+
+        fun toLineFeatures(segments: List<List<GmsLatLng>>): FeatureCollection {
+            val features = segments.mapNotNull { seg ->
+                if (seg.size < 2) null
+                else Feature.fromGeometry(LineString.fromLngLats(seg.map { Point.fromLngLat(it.longitude, it.latitude) }))
+            }
+            return FeatureCollection.fromFeatures(features)
+        }
+        slowSource?.setGeoJson(toLineFeatures(trafficSegments.slowSegments))
+        jamSource?.setGeoJson(toLineFeatures(trafficSegments.jamSegments))
 
         if (isNavigating && passedRoutePoints.size >= 2) {
             val passedCoords = passedRoutePoints.map { Point.fromLngLat(it.longitude, it.latitude) }
@@ -1845,6 +1960,7 @@ private fun GoogleMapsOfficialEngine(
     activeRoute: AutoRouteResult?,
     remainingRoutePoints: List<GmsLatLng>,
     passedRoutePoints: List<GmsLatLng>,
+    trafficSegments: TrafficColoredSegments = TrafficColoredSegments(),
     currentStepIndex: Int,
     isTrafficEnabled: Boolean,
     isSatellite: Boolean,
@@ -1862,6 +1978,8 @@ private fun GoogleMapsOfficialEngine(
     val lifecycleOwner = LocalLifecycleOwner.current
     var googleMap by remember { mutableStateOf<GoogleMap?>(null) }
     var routePolylines by remember { mutableStateOf<List<GmsPolyline>>(emptyList()) }
+    var trafficOverlayPolylines by remember { mutableStateOf<List<GmsPolyline>>(emptyList()) }
+    var lastDrawnTrafficSegments by remember { mutableStateOf<TrafficColoredSegments?>(null) }
     var passedRoutePolyline by remember { mutableStateOf<GmsPolyline?>(null) }
     var destinationMarker by remember { mutableStateOf<GmsMarker?>(null) }
     var userNavMarker by remember { mutableStateOf<GmsMarker?>(null) }
@@ -2109,11 +2227,55 @@ private fun GoogleMapsOfficialEngine(
         }
     }
 
+    fun redrawTrafficOverlays(map: GoogleMap, segments: TrafficColoredSegments) {
+        trafficOverlayPolylines.forEach { it.remove() }
+        val overlays = mutableListOf<GmsPolyline>()
+        segments.slowSegments.forEach { segPts ->
+            if (segPts.size >= 2) {
+                overlays.add(
+                    map.addPolyline(
+                        GmsPolylineOptions()
+                            .addAll(segPts)
+                            .width(16f)
+                            .color(AndroidColor.parseColor(COLOR_ROUTE_SLOW))
+                            .startCap(GmsRoundCap())
+                            .endCap(GmsRoundCap())
+                            .jointType(GmsJointType.ROUND)
+                            .geodesic(true)
+                            .zIndex(3f),
+                    ),
+                )
+            }
+        }
+        segments.jamSegments.forEach { segPts ->
+            if (segPts.size >= 2) {
+                overlays.add(
+                    map.addPolyline(
+                        GmsPolylineOptions()
+                            .addAll(segPts)
+                            .width(16f)
+                            .color(AndroidColor.parseColor(COLOR_ROUTE_JAM))
+                            .startCap(GmsRoundCap())
+                            .endCap(GmsRoundCap())
+                            .jointType(GmsJointType.ROUND)
+                            .geodesic(true)
+                            .zIndex(4f),
+                    ),
+                )
+            }
+        }
+        trafficOverlayPolylines = overlays
+        lastDrawnTrafficSegments = segments
+    }
+
     // Polylines & Destination Marker pada Google Maps SDK (ikut dipulihkan saat resumeEpoch berubah)
     LaunchedEffect(googleMap, availableRoutes, selectedRouteIndex, isNavigating, selectedPlace, resumeEpoch) {
         val map = googleMap ?: return@LaunchedEffect
         routePolylines.forEach { it.remove() }
         routePolylines = emptyList()
+        trafficOverlayPolylines.forEach { it.remove() }
+        trafficOverlayPolylines = emptyList()
+        lastDrawnTrafficSegments = null
         passedRoutePolyline?.remove()
         passedRoutePolyline = null
         destinationMarker?.remove()
@@ -2148,17 +2310,18 @@ private fun GoogleMapsOfficialEngine(
             val polyOptions = GmsPolylineOptions()
                 .addAll(initialPts)
                 .width(16f)
-                .color(AndroidColor.parseColor("#1A73E8"))
+                .color(AndroidColor.parseColor(COLOR_ROUTE_NORMAL))
                 .startCap(GmsRoundCap())
                 .endCap(GmsRoundCap())
                 .jointType(GmsJointType.ROUND)
                 .geodesic(true)
                 .zIndex(2f)
             newPolylines.add(map.addPolyline(polyOptions))
+            redrawTrafficOverlays(map, trafficSegments)
         } else {
             availableRoutes.forEachIndexed { index, route ->
                 val isSelected = index == selectedRouteIndex
-                val colorHex = if (isSelected) "#1A73E8" else "#80868B"
+                val colorHex = if (isSelected) COLOR_ROUTE_NORMAL else "#80868B"
                 val width = if (isSelected) 16f else 12f
                 val zIndex = if (isSelected) 2f else 1f
 
@@ -2175,6 +2338,7 @@ private fun GoogleMapsOfficialEngine(
 
                 newPolylines.add(map.addPolyline(polyOptions))
             }
+            redrawTrafficOverlays(map, trafficSegments)
 
             try {
                 val boundsBuilder = GmsLatLngBounds.builder()
@@ -2193,11 +2357,15 @@ private fun GoogleMapsOfficialEngine(
         routePolylines = newPolylines
     }
 
-    // Perbarui garis biru (sisa rute) & garis abu-abu redup (sudah dilewati) secara real-time pada Google Maps SDK
-    LaunchedEffect(isNavigating, remainingRoutePoints, passedRoutePoints, routePolylines, passedRoutePolyline) {
+    // Perbarui garis biru (sisa rute), overlay macet (kuning/merah), & garis abu-abu redup secara real-time pada Google Maps SDK
+    LaunchedEffect(googleMap, isNavigating, remainingRoutePoints, passedRoutePoints, trafficSegments, routePolylines, passedRoutePolyline) {
+        val map = googleMap ?: return@LaunchedEffect
         if (isNavigating && routePolylines.isNotEmpty()) {
             routePolylines.firstOrNull()?.points = if (remainingRoutePoints.size >= 2) remainingRoutePoints else emptyList()
             passedRoutePolyline?.points = if (passedRoutePoints.size >= 2) passedRoutePoints else emptyList()
+            if (trafficSegments != lastDrawnTrafficSegments) {
+                redrawTrafficOverlays(map, trafficSegments)
+            }
         }
     }
 
@@ -2353,7 +2521,33 @@ private fun setupMapLibreStyleLayers(style: MlStyle, context: Context, userLocat
     }
     if (style.getLayer(LAYER_ACTIVE_ROUTE) == null) {
         val layer = LineLayer(LAYER_ACTIVE_ROUTE, SOURCE_ACTIVE_ROUTE).withProperties(
-            PropertyFactory.lineColor(AndroidColor.parseColor("#1A73E8")),
+            PropertyFactory.lineColor(AndroidColor.parseColor(COLOR_ROUTE_NORMAL)),
+            PropertyFactory.lineWidth(8.5f),
+            PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+            PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+        )
+        style.addLayer(layer)
+    }
+
+    if (style.getSource(SOURCE_TRAFFIC_SLOW) == null) {
+        style.addSource(GeoJsonSource(SOURCE_TRAFFIC_SLOW))
+    }
+    if (style.getLayer(LAYER_TRAFFIC_SLOW) == null) {
+        val layer = LineLayer(LAYER_TRAFFIC_SLOW, SOURCE_TRAFFIC_SLOW).withProperties(
+            PropertyFactory.lineColor(AndroidColor.parseColor(COLOR_ROUTE_SLOW)),
+            PropertyFactory.lineWidth(8.5f),
+            PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+            PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+        )
+        style.addLayer(layer)
+    }
+
+    if (style.getSource(SOURCE_TRAFFIC_JAM) == null) {
+        style.addSource(GeoJsonSource(SOURCE_TRAFFIC_JAM))
+    }
+    if (style.getLayer(LAYER_TRAFFIC_JAM) == null) {
+        val layer = LineLayer(LAYER_TRAFFIC_JAM, SOURCE_TRAFFIC_JAM).withProperties(
+            PropertyFactory.lineColor(AndroidColor.parseColor(COLOR_ROUTE_JAM)),
             PropertyFactory.lineWidth(8.5f),
             PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
             PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
@@ -2520,7 +2714,7 @@ private fun FloatingControlIconButton(
 
 @Composable
 private fun ManeuverIcon(maneuver: String?, instruction: String? = null, modifier: Modifier = Modifier) {
-    val m = maneuver?.lowercase() ?: ""
+    val m = maneuver?.lowercase()?.replace('_', '-') ?: ""
     val inst = instruction?.lowercase() ?: ""
     val icon = when {
         m.contains("uturn-right") -> Icons.Default.UTurnRight
@@ -2737,7 +2931,7 @@ private fun computeRouteProgress(
     val uLat = userLocation.latitude
     val uLng = userLocation.longitude
     val startSearchIdx = passedPointIndex.coerceIn(0, points.lastIndex - 1)
-    val localEndIdx = (startSearchIdx + 20).coerceAtMost(points.lastIndex - 1)
+    val localEndIdx = (startSearchIdx + 25).coerceAtMost(points.lastIndex - 1)
     val windowEndIdx = (startSearchIdx + 120).coerceAtMost(points.lastIndex - 1)
 
     var bestIdx = startSearchIdx
@@ -2745,11 +2939,11 @@ private fun computeRouteProgress(
     var bestProjLng = points[startSearchIdx].longitude
     var bestDist = Double.MAX_VALUE
 
-    fun searchRange(range: IntRange) {
+    fun findClosestInRange(range: IntRange, onCandidate: (idx: Int, projLat: Double, projLng: Double, dist: Double) -> Unit) {
+        val cosLat = kotlin.math.cos(Math.toRadians(uLat)).coerceAtLeast(0.01)
         for (i in range) {
             val a = points[i]
             val b = points[i + 1]
-            val cosLat = kotlin.math.cos(Math.toRadians(uLat)).coerceAtLeast(0.01)
             val dx = (b.longitude - a.longitude) * cosLat
             val dy = b.latitude - a.latitude
             val lenSq = dx * dx + dy * dy
@@ -2759,6 +2953,21 @@ private fun computeRouteProgress(
             val projLat = a.latitude + t * (b.latitude - a.latitude)
             val projLng = a.longitude + t * (b.longitude - a.longitude)
             val d = distanceMetersBetween(uLat, uLng, projLat, projLng)
+            onCandidate(i, projLat, projLng, d)
+        }
+    }
+
+    // Cari dulu pada jendela pendek di depan kendaraan agar tidak melompat ke jalur balik pada U-turn rapat
+    findClosestInRange(startSearchIdx..localEndIdx) { i, projLat, projLng, d ->
+        if (d < bestDist) {
+            bestDist = d
+            bestIdx = i
+            bestProjLat = projLat
+            bestProjLng = projLng
+        }
+    }
+    if (bestDist > 35.0 && localEndIdx < windowEndIdx) {
+        findClosestInRange((localEndIdx + 1)..windowEndIdx) { i, projLat, projLng, d ->
             if (d < bestDist) {
                 bestDist = d
                 bestIdx = i
@@ -2767,14 +2976,27 @@ private fun computeRouteProgress(
             }
         }
     }
-
-    // Cari dulu pada jendela pendek di depan kendaraan agar tidak melompat ke jalur balik pada U-turn rapat
-    searchRange(startSearchIdx..localEndIdx)
-    if (bestDist > 35.0 && localEndIdx < windowEndIdx) {
-        searchRange((localEndIdx + 1)..windowEndIdx)
-    }
-    if (bestDist > 60.0 && windowEndIdx < points.lastIndex - 1) {
-        searchRange((windowEndIdx + 1) until points.lastIndex)
+    // Hanya terima lompatan jauh ke depan jika kendaraan benar-benar kembali menempel di jalur (< 35m),
+    // supaya saat keluar jalur tidak salah menempel ke segmen jauh yang menahan auto-reroute.
+    if (bestDist > 50.0 && windowEndIdx < points.lastIndex - 1) {
+        var farBestIdx = bestIdx
+        var farProjLat = bestProjLat
+        var farProjLng = bestProjLng
+        var farBestDist = Double.MAX_VALUE
+        findClosestInRange((windowEndIdx + 1) until points.lastIndex) { i, projLat, projLng, d ->
+            if (d < farBestDist) {
+                farBestDist = d
+                farBestIdx = i
+                farProjLat = projLat
+                farProjLng = projLng
+            }
+        }
+        if (farBestDist < 35.0) {
+            bestDist = farBestDist
+            bestIdx = farBestIdx
+            bestProjLat = farProjLat
+            bestProjLng = farProjLng
+        }
     }
 
     val projectedLatLng = GmsLatLng(bestProjLat, bestProjLng)
@@ -2896,4 +3118,56 @@ private fun formatDurationSeconds(seconds: Long): String {
         val mins = totalMinutes % 60L
         if (mins > 0L) "$hours j $mins mnt" else "$hours j"
     }
+}
+
+private data class TrafficColoredSegments(
+    val slowSegments: List<List<GmsLatLng>> = emptyList(),
+    val jamSegments: List<List<GmsLatLng>> = emptyList(),
+)
+
+private fun extractTrafficSegments(
+    route: AutoRouteResult?,
+    isNavigating: Boolean,
+    routeProgress: RouteProgressSnapshot?,
+): TrafficColoredSegments {
+    if (route == null || route.points.size < 2 || route.trafficIntervals.isEmpty()) {
+        return TrafficColoredSegments()
+    }
+    val pts = route.points
+    val slowList = mutableListOf<List<GmsLatLng>>()
+    val jamList = mutableListOf<List<GmsLatLng>>()
+    val segIdx = if (isNavigating && routeProgress != null) routeProgress.segmentIndex else -1
+    val projectedStart = if (isNavigating && routeProgress != null) routeProgress.remainingPoints.firstOrNull() else null
+
+    for (interval in route.trafficIntervals) {
+        if (interval.speed == RouteTrafficSpeed.NORMAL) continue
+        val start = interval.startPointIndex.coerceIn(0, pts.lastIndex)
+        val end = interval.endPointIndex.coerceIn(0, pts.lastIndex)
+        if (end <= start) continue
+
+        val segmentPoints: List<GmsLatLng> = if (segIdx >= 0) {
+            if (end <= segIdx) continue
+            if (start <= segIdx) {
+                buildList(end - segIdx + 1) {
+                    if (projectedStart != null) add(projectedStart)
+                    for (k in (segIdx + 1)..end) {
+                        add(pts[k])
+                    }
+                }
+            } else {
+                pts.subList(start, end + 1)
+            }
+        } else {
+            pts.subList(start, end + 1)
+        }
+
+        if (segmentPoints.size >= 2) {
+            when (interval.speed) {
+                RouteTrafficSpeed.SLOW -> slowList.add(segmentPoints)
+                RouteTrafficSpeed.TRAFFIC_JAM -> jamList.add(segmentPoints)
+                RouteTrafficSpeed.NORMAL -> Unit
+            }
+        }
+    }
+    return TrafficColoredSegments(slowSegments = slowList, jamSegments = jamList)
 }
