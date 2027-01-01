@@ -95,6 +95,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import me.kyrozyn.carside.core.geo.haversineMeters
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -363,6 +366,8 @@ fun AutoMapPane(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     val coroutineScope = rememberCoroutineScope()
     val effectiveApiKey = apiKey?.ifBlank { null } ?: remember(context) { GoogleMapsHelper.getApiKey(context) }
 
@@ -379,6 +384,10 @@ fun AutoMapPane(
     val isRoutePreview = selectedPlace != null && !isNavigating
     val latestOnRoutePreviewChanged by rememberUpdatedState(onRoutePreviewChanged)
     LaunchedEffect(isRoutePreview) {
+        if (isRoutePreview) {
+            focusManager.clearFocus(force = true)
+            keyboardController?.hide()
+        }
         latestOnRoutePreviewChanged(isRoutePreview)
     }
     DisposableEffect(Unit) {
@@ -465,11 +474,23 @@ fun AutoMapPane(
         val progress = routeProgress ?: return@LaunchedEffect
         val route = activeRoute ?: return@LaunchedEffect
         if (userLocation != null) {
-            if (
-                progress.remainingDistanceMeters < 20.0 &&
-                progress.offRouteDistanceMeters < 35.0 &&
-                (progress.segmentIndex > 0 || route.distanceMeters <= 40L)
-            ) {
+            val destTarget = selectedPlace?.latLng ?: route.points.lastOrNull()
+            val directDistanceMeters = destTarget?.let {
+                haversineMeters(
+                    userLocation.latitude,
+                    userLocation.longitude,
+                    it.latitude,
+                    it.longitude,
+                )
+            } ?: Double.MAX_VALUE
+            val arrivedAlongRoute =
+                progress.remainingDistanceMeters < 40.0 &&
+                    progress.offRouteDistanceMeters < 65.0 &&
+                    (progress.segmentIndex > 0 || route.distanceMeters <= 60L)
+            val arrivedDirectToDest =
+                directDistanceMeters <= 50.0 &&
+                    (progress.segmentIndex > 0 || route.distanceMeters <= 60L || directDistanceMeters <= 30.0)
+            if (arrivedAlongRoute || arrivedDirectToDest) {
                 android.widget.Toast.makeText(context, "Anda telah tiba di tujuan", android.widget.Toast.LENGTH_SHORT).show()
                 autoNavigationManager?.stopNavigation()
                 return@LaunchedEffect
@@ -928,6 +949,8 @@ fun AutoMapPane(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable {
+                                            focusManager.clearFocus(force = true)
+                                            keyboardController?.hide()
                                             searchJob?.cancel()
                                             searchJob = null
                                             isSearching = false
@@ -2325,7 +2348,7 @@ private fun GoogleMapsOfficialEngine(
                     map.addPolyline(
                         GmsPolylineOptions()
                             .addAll(segPts)
-                            .width(16f)
+                            .width(10f)
                             .color(AndroidColor.parseColor(COLOR_ROUTE_SLOW))
                             .startCap(GmsRoundCap())
                             .endCap(GmsRoundCap())
@@ -2342,7 +2365,7 @@ private fun GoogleMapsOfficialEngine(
                     map.addPolyline(
                         GmsPolylineOptions()
                             .addAll(segPts)
-                            .width(16f)
+                            .width(10f)
                             .color(AndroidColor.parseColor(COLOR_ROUTE_JAM))
                             .startCap(GmsRoundCap())
                             .endCap(GmsRoundCap())
@@ -2400,7 +2423,7 @@ private fun GoogleMapsOfficialEngine(
             if (initialPts.isEmpty()) return@LaunchedEffect
             val passedOptions = GmsPolylineOptions()
                 .addAll(if (passedRoutePoints.size >= 2) passedRoutePoints else emptyList())
-                .width(14f)
+                .width(8.5f)
                 .color(AndroidColor.parseColor("#8C80868B"))
                 .startCap(GmsRoundCap())
                 .endCap(GmsRoundCap())
@@ -2411,7 +2434,7 @@ private fun GoogleMapsOfficialEngine(
 
             val polyOptions = GmsPolylineOptions()
                 .addAll(initialPts)
-                .width(16f)
+                .width(10f)
                 .color(AndroidColor.parseColor(COLOR_ROUTE_NORMAL))
                 .startCap(GmsRoundCap())
                 .endCap(GmsRoundCap())
@@ -2429,7 +2452,7 @@ private fun GoogleMapsOfficialEngine(
             availableRoutes.forEachIndexed { index, route ->
                 val isSelected = index == selectedRouteIndex
                 val colorHex = if (isSelected) COLOR_ROUTE_NORMAL else "#6C8AA8"
-                val width = if (isSelected) 16f else 11f
+                val width = if (isSelected) 10f else 7f
                 val zIndex = if (isSelected) 3f else 1f
 
                 val polyOptions = GmsPolylineOptions()
@@ -2631,8 +2654,8 @@ private fun setupMapLibreStyleLayers(style: MlStyle, context: Context, userLocat
         }
         if (style.getLayer(layerId) == null) {
             val layer = LineLayer(layerId, srcId).withProperties(
-                PropertyFactory.lineColor(AndroidColor.parseColor("#80868B")),
-                PropertyFactory.lineWidth(5.5f),
+                PropertyFactory.lineColor(AndroidColor.parseColor("#6C8AA8")),
+                PropertyFactory.lineWidth(4.0f),
                 PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                 PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
             )
@@ -2647,7 +2670,7 @@ private fun setupMapLibreStyleLayers(style: MlStyle, context: Context, userLocat
         val layer = LineLayer(LAYER_PASSED_ROUTE, SOURCE_PASSED_ROUTE).withProperties(
             PropertyFactory.lineColor(AndroidColor.parseColor("#80868B")),
             PropertyFactory.lineOpacity(0.55f),
-            PropertyFactory.lineWidth(7.5f),
+            PropertyFactory.lineWidth(5.5f),
             PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
             PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
         )
@@ -2660,7 +2683,7 @@ private fun setupMapLibreStyleLayers(style: MlStyle, context: Context, userLocat
     if (style.getLayer(LAYER_ACTIVE_ROUTE) == null) {
         val layer = LineLayer(LAYER_ACTIVE_ROUTE, SOURCE_ACTIVE_ROUTE).withProperties(
             PropertyFactory.lineColor(AndroidColor.parseColor(COLOR_ROUTE_NORMAL)),
-            PropertyFactory.lineWidth(8.5f),
+            PropertyFactory.lineWidth(6.0f),
             PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
             PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
         )
@@ -2673,7 +2696,7 @@ private fun setupMapLibreStyleLayers(style: MlStyle, context: Context, userLocat
     if (style.getLayer(LAYER_TRAFFIC_SLOW) == null) {
         val layer = LineLayer(LAYER_TRAFFIC_SLOW, SOURCE_TRAFFIC_SLOW).withProperties(
             PropertyFactory.lineColor(AndroidColor.parseColor(COLOR_ROUTE_SLOW)),
-            PropertyFactory.lineWidth(8.5f),
+            PropertyFactory.lineWidth(6.0f),
             PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
             PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
         )
@@ -2686,7 +2709,7 @@ private fun setupMapLibreStyleLayers(style: MlStyle, context: Context, userLocat
     if (style.getLayer(LAYER_TRAFFIC_JAM) == null) {
         val layer = LineLayer(LAYER_TRAFFIC_JAM, SOURCE_TRAFFIC_JAM).withProperties(
             PropertyFactory.lineColor(AndroidColor.parseColor(COLOR_ROUTE_JAM)),
-            PropertyFactory.lineWidth(8.5f),
+            PropertyFactory.lineWidth(6.0f),
             PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
             PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
         )
