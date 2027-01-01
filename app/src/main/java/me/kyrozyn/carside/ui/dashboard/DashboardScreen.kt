@@ -124,7 +124,9 @@ fun DashboardScreen(
             .background(Color(0xFF080A0E)),
     ) {
         val isCompactHeight = maxHeight < 430.dp
-        val raiuterPad = if (isCompactHeight) 8.dp else 10.dp
+        val railWidth = (maxWidth * 0.085f).coerceIn(58.dp, 74.dp)
+        val rightPanelWidth = (maxWidth * 0.34f).coerceIn(248.dp, 332.dp)
+        val cardOuterPad = if (isCompactHeight) 8.dp else 10.dp
         val mapCornerRadius = if (isCompactHeight) 18.dp else 22.dp
         val rightOverlayReserved = rightPanelWidth
 
