@@ -123,3 +123,14 @@ jobs:
               gh release delete "$tag" --yes || true
             fi
           done
+
+      - name: Upload to Google Play Store (Internal Testing)
+        if: github.ref == 'refs/heads/main'
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_STORE_JSON_KEY }}
+          packageName: me.kyrozyn.carside
+          releaseFiles: app/build/outputs/bundle/release/app-release.aab
+          track: internal
+          status: completed
+
