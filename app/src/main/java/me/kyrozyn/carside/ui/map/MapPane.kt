@@ -251,6 +251,7 @@ fun MapPane(
         if (me.kyrozyn.carside.core.DevicePerf.isLowEndDevice(context)) 0.0 else CAMERA_TILT
     }
     val mapView = remember(context) {
+        org.maplibre.android.MapLibre.getInstance(context)
         MapView(context).apply {
             addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
                 val h = v.height

@@ -85,6 +85,7 @@ class MainActivity : ComponentActivity() {
                 val hasOfflineMaps = offlineRegions.isNotEmpty()
 
                 LaunchedEffect(Unit) {
+                    kotlinx.coroutines.delay(1_500L)
                     runCatching { container.offlineMapsRepository.refreshRegions() }
                 }
 

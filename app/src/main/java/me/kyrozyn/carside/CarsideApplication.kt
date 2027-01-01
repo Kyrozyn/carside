@@ -1,13 +1,12 @@
 package me.kyrozyn.carside
 
 import android.app.Application
-import coil.Coil
 import coil.ImageLoader
+import coil.ImageLoaderFactory
 import me.kyrozyn.carside.di.AppContainer
 import okhttp3.OkHttpClient
-import org.maplibre.android.MapLibre
 
-class CarsideApplication : Application() {
+class CarsideApplication : Application(), ImageLoaderFactory {
 
     lateinit var container: AppContainer
         private set
@@ -16,21 +15,11 @@ class CarsideApplication : Application() {
         super.onCreate()
         setupCrashHandler()
         me.kyrozyn.carside.core.AppLogger.i("App", "Carside Application dimulai")
-        MapLibre.getInstance(this)
-        initCoil()
         container = AppContainer(this)
         me.kyrozyn.carside.core.GoogleMapsHelper.init(this)
     }
 
-    private fun setupCrashHandler() {
-        val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
-        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
-            me.kyrozyn.carside.core.AppLogger.e("Crash", "Uncaught Exception pada thread: ${thread.name}", throwable)
-            defaultHandler?.uncaughtException(thread, throwable)
-        }
-    }
-
-    private fun initCoil() {
+    override fun newImageLoader(): ImageLoader {
         val http = OkHttpClient.Builder()
             .addInterceptor { chain ->
                 chain.proceed(
@@ -44,10 +33,16 @@ class CarsideApplication : Application() {
                 )
             }
             .build()
-        Coil.setImageLoader(
-            ImageLoader.Builder(this)
-                .okHttpClient(http)
-                .build(),
-        )
+        return ImageLoader.Builder(this)
+            .okHttpClient(http)
+            .build()
+    }
+
+    private fun setupCrashHandler() {
+        val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            me.kyrozyn.carside.core.AppLogger.e("Crash", "Uncaught Exception pada thread: ${thread.name}", throwable)
+            defaultHandler?.uncaughtException(thread, throwable)
+        }
     }
 }

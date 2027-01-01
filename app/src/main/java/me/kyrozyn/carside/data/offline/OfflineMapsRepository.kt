@@ -41,6 +41,7 @@ class OfflineMapsRepository(context: Context) {
 
     private val appContext = context.applicationContext
     private val offlineManager: OfflineManager by lazy {
+        org.maplibre.android.MapLibre.getInstance(appContext)
         OfflineManager.getInstance(appContext).apply {
             setOfflineMapboxTileCountLimit(200_000L)
         }

@@ -1714,6 +1714,7 @@ private fun MapLibreEngine(
     var lastFramedRoutesKey by remember { mutableStateOf<String?>(null) }
 
     val mapView = remember(context) {
+        org.maplibre.android.MapLibre.getInstance(context)
         MlMapView(context).apply {
             addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
                 applyAutoMapPadding(v, latestIsRoutePreview) { l, t, r, b ->
