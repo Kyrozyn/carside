@@ -55,6 +55,8 @@ class NetworkStatusTracker(context: Context) {
         }
     }.distinctUntilChanged()
 
+    fun isCurrentlyOnline(): Boolean = computeOnline()
+
     private fun computeOnline(): Boolean = runCatching {
         val active = connectivityManager.activeNetwork ?: return@runCatching false
         val caps = connectivityManager.getNetworkCapabilities(active) ?: return@runCatching false

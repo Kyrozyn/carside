@@ -75,6 +75,8 @@ data class DashboardUiState(
     val googleMapsApiKey: String? = null,
     /** Notifikasi pesan masuk terbaru (WhatsApp, Telegram, SMS, dll.) untuk kartu kanan atas. */
     val incomingMessage: me.kyrozyn.carside.media.IncomingMessageHint? = null,
+    /** Status konektivitas internet tervalidasi saat ini. */
+    val isOnline: Boolean = true,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -98,7 +100,7 @@ class DashboardViewModel(
     private val _weather = MutableStateFlow<WeatherUi>(WeatherUi.Idle)
     private val _clock = MutableStateFlow(formatTime())
     private val _compass = MutableStateFlow(CompassHeading(0f, "N"))
-    private val _isOnline = MutableStateFlow(false)
+    private val _isOnline = MutableStateFlow(container.networkStatusTracker.isCurrentlyOnline())
     private val _userLocation = MutableStateFlow<GeoLocation?>(null)
     private val _shortcutPickerSlot = MutableStateFlow<Int?>(null)
     private val _weatherDetailsOpen = MutableStateFlow(false)
@@ -143,8 +145,8 @@ class DashboardViewModel(
         combine(_compass, _browseOpen, _locationPermission, mapRotationMode) { compass, browse, perm, useGps ->
             Quadruple(compass, browse, perm, useGps)
         },
-        combine(_userLocation, container.tripRepository.activeTripState) { userLoc, activeTrip ->
-            Pair(userLoc, activeTrip)
+        combine(_userLocation, container.tripRepository.activeTripState, _isOnline) { userLoc, activeTrip, isOnline ->
+            Triple(userLoc, activeTrip, isOnline)
         },
         combine(
             autoModeEnabled,
@@ -158,6 +160,7 @@ class DashboardViewModel(
         val compass = compassBrowsePermMode.first
         val userLoc = userLocActiveTrip.first
         val activeTrip = userLocActiveTrip.second
+        val isOnline = userLocActiveTrip.third
         val mode = if (compassBrowsePermMode.fourth) MapRotationMode.FORWARD_GPS else MapRotationMode.COMPASS
         val mapBearing = when (mode) {
             MapRotationMode.COMPASS -> compass.degrees
@@ -184,6 +187,7 @@ class DashboardViewModel(
             googleMapsApiKey = autoSettings.second,
             autoMapEngine = autoSettings.third,
             incomingMessage = autoSettings.fourth,
+            isOnline = isOnline,
         )
     }.stateIn(
         viewModelScope,
@@ -213,6 +217,7 @@ class DashboardViewModel(
             autoModeEnabled = container.settingsRepository.autoModeEnabled.value,
             autoMapEngine = container.settingsRepository.autoMapEngine.value,
             googleMapsApiKey = container.settingsRepository.googleMapsApiKey.value,
+            isOnline = container.networkStatusTracker.isCurrentlyOnline(),
         ),
     )
 

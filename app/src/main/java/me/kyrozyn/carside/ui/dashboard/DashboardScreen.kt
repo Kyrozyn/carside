@@ -1,5 +1,6 @@
 package me.kyrozyn.carside.ui.dashboard
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.LocalGasStation
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Podcasts
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -55,6 +57,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.Dispatchers
@@ -121,9 +124,7 @@ fun DashboardScreen(
             .background(Color(0xFF080A0E)),
     ) {
         val isCompactHeight = maxHeight < 430.dp
-        val railWidth = (maxWidth * 0.085f).coerceIn(58.dp, 74.dp)
-        val rightPanelWidth = (maxWidth * 0.34f).coerceIn(248.dp, 332.dp)
-        val cardOuterPad = if (isCompactHeight) 8.dp else 10.dp
+        val raiuterPad = if (isCompactHeight) 8.dp else 10.dp
         val mapCornerRadius = if (isCompactHeight) 18.dp else 22.dp
         val rightOverlayReserved = rightPanelWidth
 
@@ -154,48 +155,107 @@ fun DashboardScreen(
                     .background(MaterialTheme.colorScheme.surface),
             ) {
                 var showMapOverride by remember { mutableStateOf(false) }
+                var showMapWhileOffline by remember { mutableStateOf(false) }
                 LaunchedEffect(uiState.navigation.active) {
                     if (!uiState.navigation.active) showMapOverride = false
                 }
+                LaunchedEffect(uiState.isOnline) {
+                    if (uiState.isOnline) showMapWhileOffline = false
+                }
 
-                val showNavPanel = uiState.navigation.active && !showMapOverride
-                if (showNavPanel) {
-                    NavigationPanel(
-                        state = uiState.navigation,
-                        onOpenSourceApp = {
-                            val pkg = uiState.navigation.sourceApp.packageName
-                            if (pkg.isNotBlank()) onLaunchShortcutApp(pkg)
-                        },
-                        onSwitchToMap = { showMapOverride = true },
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                } else if (uiState.autoModeEnabled) {
-                    AutoMapPane(
-                        hasLocationPermission = uiState.locationPermissionGranted,
-                        userLocation = uiState.userLocation,
-                        bearing = uiState.mapBearingDegrees,
-                        apiKey = uiState.googleMapsApiKey,
-                        autoMapEngine = uiState.autoMapEngine,
-                        autoNavigationManager = autoNavigationManager,
-                        onOpenSettings = onOpenSettings,
-                        onSwitchToMapLibre = onSwitchToMapLibre,
-                        rightOverlayWidthDp = rightOverlayReserved,
-                        modifier = Modifier.fillMaxSize(),
+                val hideMapForOffline = !uiState.isOnline && !showMapWhileOffline
+                if (hideMapForOffline) {
+                    OfflineDashboardPane(
+                        gpsSpeedMps = uiState.userLocation?.speedMps,
+                        compass = uiState.compass,
+                        activeTrip = uiState.activeTrip,
+                        weather = uiState.weather,
+                        onWeatherClick = onOpenWeatherDetails,
+                        onShowMap = { showMapWhileOffline = true },
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(end = rightOverlayReserved),
                     )
                 } else {
-                    MapPane(
-                        hasLocationPermission = uiState.locationPermissionGranted,
-                        userLocation = uiState.userLocation,
-                        bearing = uiState.mapBearingDegrees,
-                        onNavigationClick = if (uiState.navigation.active) {
-                            { showMapOverride = false }
-                        } else null,
-                        modifier = Modifier.fillMaxSize(),
-                        useOfflineStyle = hasOfflineMaps,
-                        locationDotSize = locationDotSize,
-                        locationRefreshIntervalMs = locationRefreshIntervalMs,
-                        rightOverlayWidthDp = rightOverlayReserved,
-                    )
+                    val showNavPanel = uiState.navigation.active && !showMapOverride
+                    if (showNavPanel) {
+                        NavigationPanel(
+                            state = uiState.navigation,
+                            onOpenSourceApp = {
+                                val pkg = uiState.navigation.sourceApp.packageName
+                                if (pkg.isNotBlank()) onLaunchShortcutApp(pkg)
+                            },
+                            onSwitchToMap = { showMapOverride = true },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else if (uiState.autoModeEnabled) {
+                        AutoMapPane(
+                            hasLocationPermission = uiState.locationPermissionGranted,
+                            userLocation = uiState.userLocation,
+                            bearing = uiState.mapBearingDegrees,
+                            apiKey = uiState.googleMapsApiKey,
+                            autoMapEngine = uiState.autoMapEngine,
+                            autoNavigationManager = autoNavigationManager,
+                            onOpenSettings = onOpenSettings,
+                            onSwitchToMapLibre = onSwitchToMapLibre,
+                            rightOverlayWidthDp = rightOverlayReserved,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        MapPane(
+                            hasLocationPermission = uiState.locationPermissionGranted,
+                            userLocation = uiState.userLocation,
+                            bearing = uiState.mapBearingDegrees,
+                            onNavigationClick = if (uiState.navigation.active) {
+                                { showMapOverride = false }
+                            } else null,
+                            modifier = Modifier.fillMaxSize(),
+                            useOfflineStyle = hasOfflineMaps,
+                            locationDotSize = locationDotSize,
+                            locationRefreshIntervalMs = locationRefreshIntervalMs,
+                            rightOverlayWidthDp = rightOverlayReserved,
+                        )
+                    }
+
+                    if (!uiState.isOnline && showMapWhileOffline) {
+                        Surface(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(
+                                    top = if (isCompactHeight) 8.dp else 12.dp,
+                                    end = rightOverlayReserved + 8.dp,
+                                )
+                                .clip(RoundedCornerShape(50))
+                                .clickable { showMapWhileOffline = false },
+                            shape = RoundedCornerShape(50),
+                            color = Color(0xFF10171F).copy(alpha = 0.90f),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+                            shadowElevation = 4.dp,
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(
+                                    horizontal = if (isCompactHeight) 10.dp else 12.dp,
+                                    vertical = if (isCompactHeight) 6.dp else 8.dp,
+                                ),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.VisibilityOff,
+                                    contentDescription = "Sembunyikan Peta",
+                                    tint = Color(0xFF2CE8FF),
+                                    modifier = Modifier.size(if (isCompactHeight) 14.dp else 16.dp),
+                                )
+                                Text(
+                                    text = "Sembunyikan Peta",
+                                    color = Color.White,
+                                    fontSize = if (isCompactHeight) 11.sp else 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
                 }
 
                 // ── KOLOM KARTU MENGAMBANG KANAN (Info/Pesan + Media Player) ──
