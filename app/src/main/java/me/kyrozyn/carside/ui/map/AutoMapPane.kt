@@ -7,6 +7,8 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.Typeface
 import android.graphics.Color as AndroidColor
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -20,6 +22,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -1087,25 +1090,25 @@ fun AutoMapPane(
             }
         }
 
-        // ── CARD DETAIL TUJUAN & RUTE (Android Auto Style Bottom Sheet) ──
+        // ── CARD DETAIL TUJUAN & RUTE (Ringkas 2 Baris, Kontras Tinggi agar Peta Tetap Luas) ──
         if (selectedPlace != null && !isNavigating) {
             val place = selectedPlace
-            val route = activeRoute
 
             Surface(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .fillMaxWidth()
-                    .padding(start = 62.dp, bottom = 12.dp, end = rightOverlayWidthDp + 8.dp),
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
-                shadowElevation = 2.dp,
+                    .padding(start = 66.dp, bottom = 12.dp, end = rightOverlayWidthDp + 10.dp),
+                shape = RoundedCornerShape(18.dp),
+                color = Color(0xFF10171F).copy(alpha = 0.96f),
+                shadowElevation = 4.dp,
                 border = androidx.compose.foundation.BorderStroke(
                     1.dp,
-                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
+                    Color.White.copy(alpha = 0.14f),
                 ),
             ) {
-                Column(Modifier.padding(16.dp)) {
+                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                    // Baris 1: Nama tujuan + alamat singkat + tombol tutup
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -1114,15 +1117,22 @@ fun AutoMapPane(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = place.name,
-                                style = MaterialTheme.typography.titleMedium,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = Color.White,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
+                            val selSummary = activeRoute?.summary?.takeIf { it.isNotBlank() }
+                            val subText = if (selSummary != null && availableRoutes.isNotEmpty()) {
+                                "via $selSummary"
+                            } else {
+                                place.address
+                            }
                             Text(
-                                text = place.address,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                text = subText,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color(0xFF9AA7B8),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -1132,153 +1142,130 @@ fun AutoMapPane(
                                 isCameraFollowingUser = true
                                 autoNavigationManager?.stopNavigation()
                             },
+                            modifier = Modifier.size(30.dp),
                         ) {
-                            Icon(Icons.Default.Close, contentDescription = "Tutup")
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Tutup",
+                                tint = Color(0xFFCBD5E1),
+                                modifier = Modifier.size(18.dp),
+                            )
                         }
                     }
 
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(8.dp))
 
+                    // Baris 2: Pilihan rute horizontal ringkas + Tombol Mulai Navigasi
                     if (isCalculatingRoute) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.padding(vertical = 4.dp),
                         ) {
-                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                            Text("Mencari seluruh rute perjalanan...", style = MaterialTheme.typography.bodyMedium)
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = Color(0xFF2CE8FF),
+                            )
+                            Text(
+                                text = "Mencari rute terbaik...",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color(0xFFCBD5E1),
+                            )
                         }
                     } else if (availableRoutes.isNotEmpty()) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            if (availableRoutes.size > 1) {
-                                Text(
-                                    text = "Pilih Rute (${availableRoutes.size} rute tersedia):",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(bottom = 8.dp),
-                                )
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    availableRoutes.forEachIndexed { idx, r ->
-                                        val isSelected = idx == selectedRouteIndex
-                                        Surface(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .clickable { autoNavigationManager?.selectRoute(idx) },
-                                            shape = RoundedCornerShape(12.dp),
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                availableRoutes.forEachIndexed { idx, r ->
+                                    val isSelected = idx == selectedRouteIndex
+                                    val chipAccent = Color(0xFF2CE8FF)
+                                    Surface(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .clickable { autoNavigationManager?.selectRoute(idx) },
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = if (isSelected) {
+                                            chipAccent.copy(alpha = 0.18f)
+                                        } else {
+                                            Color.White.copy(alpha = 0.06f)
+                                        },
+                                        border = androidx.compose.foundation.BorderStroke(
+                                            width = if (isSelected) 1.5.dp else 1.dp,
                                             color = if (isSelected) {
-                                                MaterialTheme.colorScheme.primaryContainer
+                                                chipAccent
                                             } else {
-                                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                                                Color.White.copy(alpha = 0.12f)
                                             },
-                                            border = androidx.compose.foundation.BorderStroke(
-                                                width = if (isSelected) 2.dp else 1.dp,
-                                                color = if (isSelected) {
-                                                    MaterialTheme.colorScheme.primary
-                                                } else {
-                                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                                                },
-                                            ),
+                                        ),
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                         ) {
-                                            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                                    Text(
-                                                        text = r.durationText,
-                                                        style = MaterialTheme.typography.titleMedium,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = if (isSelected) {
-                                                            MaterialTheme.colorScheme.primary
-                                                        } else {
-                                                            MaterialTheme.colorScheme.onSurface
-                                                        },
-                                                    )
-                                                    if (idx == 0) {
-                                                        Spacer(Modifier.width(6.dp))
-                                                        Surface(
-                                                            shape = RoundedCornerShape(4.dp),
-                                                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-                                                        ) {
-                                                            Text(
-                                                                text = "Tercepat",
-                                                                style = MaterialTheme.typography.labelSmall,
-                                                                color = MaterialTheme.colorScheme.primary,
-                                                                fontWeight = FontWeight.Bold,
-                                                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
-                                                            )
-                                                        }
-                                                    }
-                                                }
-                                                val viaText = if (r.summary.isNotBlank()) "via ${r.summary}" else "Rute ${idx + 1}"
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            ) {
                                                 Text(
-                                                    text = "${r.distanceText} • $viaText",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    text = r.durationText,
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = if (isSelected) chipAccent else Color.White,
                                                     maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
                                                 )
+                                                if (idx == 0) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(6.dp)
+                                                            .clip(CircleShape)
+                                                            .background(Color(0xFF4ADE80)),
+                                                    )
+                                                }
                                             }
+                                            Text(
+                                                text = r.distanceText,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = Color(0xFF9AA7B8),
+                                                maxLines = 1,
+                                            )
                                         }
                                     }
                                 }
-                                Spacer(Modifier.height(10.dp))
                             }
 
-                            // Detail rute yang dipilih + Tombol Mulai Navigasi
-                            val selRoute = activeRoute ?: availableRoutes.first()
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                            Button(
+                                onClick = {
+                                    isCameraFollowingUser = true
+                                    recenterTrigger = System.currentTimeMillis()
+                                    autoNavigationManager?.startNavigation()
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFF2CE8FF),
+                                    contentColor = Color(0xFF061318),
+                                ),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(
-                                            text = selRoute.durationText,
-                                            style = MaterialTheme.typography.titleLarge,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.primary,
-                                        )
-                                        Spacer(Modifier.width(8.dp))
-                                        Text(
-                                            text = "(${selRoute.distanceText})",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                    if (selRoute.summary.isNotBlank()) {
-                                        Text(
-                                            text = "via ${selRoute.summary}",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    }
-                                }
-
-                                Button(
-                                    onClick = {
-                                        isCameraFollowingUser = true
-                                        recenterTrigger = System.currentTimeMillis()
-                                        autoNavigationManager?.startNavigation()
-                                    },
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = MaterialTheme.colorScheme.primary,
-                                    ),
-                                ) {
-                                    Icon(
-                                        Icons.Default.DirectionsCar,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("Mulai Navigasi", fontWeight = FontWeight.SemiBold)
-                                }
+                                Icon(
+                                    Icons.Default.DirectionsCar,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(Modifier.width(5.dp))
+                                Text(
+                                    text = "Mulai",
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                )
                             }
                         }
                     } else {
@@ -1610,16 +1597,15 @@ private fun MapLibreEngine(
     var isStyleLoaded by remember { mutableStateOf(false) }
     var resumeEpoch by remember { mutableStateOf(0L) }
     val latestUserLocation by rememberUpdatedState(userLocation)
+    val isRoutePreview = !isNavigating && availableRoutes.isNotEmpty()
+    val latestIsRoutePreview by rememberUpdatedState(isRoutePreview)
+    var lastFramedRoutesKey by remember { mutableStateOf<String?>(null) }
 
     val mapView = remember(context) {
         MlMapView(context).apply {
             addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
-                val h = v.height
-                val w = v.width
-                if (h > 0 && w > 0) {
-                    val topPadding = (h * 0.44f).toInt()
-                    val rightPadding = (310f * v.resources.displayMetrics.density).toInt().coerceAtMost((w * 0.36f).toInt())
-                    mapRef?.setPadding(0, topPadding, rightPadding, 0)
+                applyAutoMapPadding(v, latestIsRoutePreview) { l, t, r, b ->
+                    mapRef?.setPadding(l, t, r, b)
                 }
             }
         }
@@ -1880,19 +1866,34 @@ private fun MapLibreEngine(
         }
 
         if (!isNavigating && availableRoutes.isNotEmpty()) {
-            try {
-                val boundsBuilder = MlLatLngBounds.Builder()
-                var count = 0
-                availableRoutes.forEach { r ->
-                    r.points.forEach { pt ->
-                        boundsBuilder.include(MlLatLng(pt.latitude, pt.longitude))
-                        count++
+            applyAutoMapPadding(mapView, isRoutePreview = true) { l, t, r, b ->
+                map.setPadding(l, t, r, b)
+            }
+            val routesKey = availableRoutes.joinToString("|") { r ->
+                "${r.durationSeconds}:${r.distanceMeters}:${r.points.size}"
+            }
+            if (routesKey != lastFramedRoutesKey) {
+                try {
+                    val boundsBuilder = MlLatLngBounds.Builder()
+                    var count = 0
+                    availableRoutes.forEach { r ->
+                        r.points.forEach { pt ->
+                            boundsBuilder.include(MlLatLng(pt.latitude, pt.longitude))
+                            count++
+                        }
                     }
-                }
-                if (count > 0) {
-                    map.easeCamera(MlCameraUpdateFactory.newLatLngBounds(boundsBuilder.build(), 120))
-                }
-            } catch (_: Exception) {}
+                    if (count > 0) {
+                        val padPx = (28f * mapView.resources.displayMetrics.density).toInt()
+                        map.easeCamera(MlCameraUpdateFactory.newLatLngBounds(boundsBuilder.build(), padPx))
+                        lastFramedRoutesKey = routesKey
+                    }
+                } catch (_: Exception) {}
+            }
+        } else {
+            lastFramedRoutesKey = null
+            applyAutoMapPadding(mapView, isRoutePreview = false) { l, t, r, b ->
+                map.setPadding(l, t, r, b)
+            }
         }
     }
 
@@ -1903,13 +1904,8 @@ private fun MapLibreEngine(
                 map.uiSettings.isCompassEnabled = false
                 map.uiSettings.isLogoEnabled = false
                 map.uiSettings.isAttributionEnabled = false
-
-                val h = mapView.height
-                val w = mapView.width
-                if (h > 0 && w > 0) {
-                    val topPadding = (h * 0.44f).toInt()
-                    val rightPadding = (310f * mapView.resources.displayMetrics.density).toInt().coerceAtMost((w * 0.36f).toInt())
-                    map.setPadding(0, topPadding, rightPadding, 0)
+                applyAutoMapPadding(mapView, latestIsRoutePreview) { l, t, r, b ->
+                    map.setPadding(l, t, r, b)
                 }
 
                 val currentLoc = latestUserLocation
@@ -1982,10 +1978,14 @@ private fun GoogleMapsOfficialEngine(
     var lastDrawnTrafficSegments by remember { mutableStateOf<TrafficColoredSegments?>(null) }
     var passedRoutePolyline by remember { mutableStateOf<GmsPolyline?>(null) }
     var destinationMarker by remember { mutableStateOf<GmsMarker?>(null) }
+    var routeCalloutMarkers by remember { mutableStateOf<List<GmsMarker>>(emptyList()) }
     var userNavMarker by remember { mutableStateOf<GmsMarker?>(null) }
     var resumeEpoch by remember { mutableStateOf(0L) }
     var lastMarkerResumeEpoch by remember { mutableStateOf(-1L) }
     val latestUserLocation by rememberUpdatedState(userLocation)
+    val isRoutePreview = !isNavigating && availableRoutes.isNotEmpty()
+    val latestIsRoutePreview by rememberUpdatedState(isRoutePreview)
+    var lastFramedRoutesKey by remember { mutableStateOf<String?>(null) }
 
     val gmsStatus = remember {
         GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context)
@@ -2268,11 +2268,13 @@ private fun GoogleMapsOfficialEngine(
         lastDrawnTrafficSegments = segments
     }
 
-    // Polylines & Destination Marker pada Google Maps SDK (ikut dipulihkan saat resumeEpoch berubah)
+    // Polylines, Callout Durasi & Destination Marker pada Google Maps SDK (ikut dipulihkan saat resumeEpoch berubah)
     LaunchedEffect(googleMap, availableRoutes, selectedRouteIndex, isNavigating, selectedPlace, resumeEpoch) {
         val map = googleMap ?: return@LaunchedEffect
         routePolylines.forEach { it.remove() }
         routePolylines = emptyList()
+        routeCalloutMarkers.forEach { it.remove() }
+        routeCalloutMarkers = emptyList()
         trafficOverlayPolylines.forEach { it.remove() }
         trafficOverlayPolylines = emptyList()
         lastDrawnTrafficSegments = null
@@ -2290,10 +2292,21 @@ private fun GoogleMapsOfficialEngine(
             )
         }
 
-        if (availableRoutes.isEmpty()) return@LaunchedEffect
+        if (availableRoutes.isEmpty()) {
+            lastFramedRoutesKey = null
+            applyAutoMapPadding(mapView, isRoutePreview = false) { l, t, r, b ->
+                map.setPadding(l, t, r, b)
+            }
+            return@LaunchedEffect
+        }
 
         val newPolylines = mutableListOf<GmsPolyline>()
+        val newCallouts = mutableListOf<GmsMarker>()
         if (isNavigating) {
+            lastFramedRoutesKey = null
+            applyAutoMapPadding(mapView, isRoutePreview = false) { l, t, r, b ->
+                map.setPadding(l, t, r, b)
+            }
             val initialPts = if (remainingRoutePoints.size >= 2) remainingRoutePoints else (activeRoute ?: availableRoutes.getOrNull(selectedRouteIndex))?.points.orEmpty()
             if (initialPts.isEmpty()) return@LaunchedEffect
             val passedOptions = GmsPolylineOptions()
@@ -2319,11 +2332,16 @@ private fun GoogleMapsOfficialEngine(
             newPolylines.add(map.addPolyline(polyOptions))
             redrawTrafficOverlays(map, trafficSegments)
         } else {
+            applyAutoMapPadding(mapView, isRoutePreview = true) { l, t, r, b ->
+                map.setPadding(l, t, r, b)
+            }
+
+            val anchorFractions = floatArrayOf(0.50f, 0.36f, 0.64f, 0.28f, 0.72f)
             availableRoutes.forEachIndexed { index, route ->
                 val isSelected = index == selectedRouteIndex
-                val colorHex = if (isSelected) COLOR_ROUTE_NORMAL else "#80868B"
-                val width = if (isSelected) 16f else 12f
-                val zIndex = if (isSelected) 2f else 1f
+                val colorHex = if (isSelected) COLOR_ROUTE_NORMAL else "#6C8AA8"
+                val width = if (isSelected) 16f else 11f
+                val zIndex = if (isSelected) 3f else 1f
 
                 val polyOptions = GmsPolylineOptions()
                     .addAll(route.points)
@@ -2337,24 +2355,53 @@ private fun GoogleMapsOfficialEngine(
                     .clickable(true)
 
                 newPolylines.add(map.addPolyline(polyOptions))
+
+                if (route.points.size >= 2) {
+                    val frac = anchorFractions[index % anchorFractions.size]
+                    val midIdx = ((route.points.size - 1) * frac).toInt().coerceIn(0, route.points.lastIndex)
+                    val label = route.durationText
+                        .replace(" menit", " mnt")
+                        .replace(" jam", " j")
+                    val calloutBmp = createRouteCalloutBitmap(context, label, isSelected)
+                    val marker = map.addMarker(
+                        GmsMarkerOptions()
+                            .position(route.points[midIdx])
+                            .icon(BitmapDescriptorFactory.fromBitmap(calloutBmp))
+                            .anchor(0.5f, 1.0f)
+                            .zIndex(if (isSelected) 6f else 4f)
+                            .flat(false),
+                    )
+                    if (marker != null) {
+                        marker.tag = index
+                        newCallouts.add(marker)
+                    }
+                }
             }
             redrawTrafficOverlays(map, trafficSegments)
 
-            try {
-                val boundsBuilder = GmsLatLngBounds.builder()
-                var count = 0
-                availableRoutes.forEach { r ->
-                    r.points.forEach { pt ->
-                        boundsBuilder.include(pt)
-                        count++
+            val routesKey = availableRoutes.joinToString("|") { r ->
+                "${r.durationSeconds}:${r.distanceMeters}:${r.points.size}"
+            }
+            if (routesKey != lastFramedRoutesKey) {
+                try {
+                    val boundsBuilder = GmsLatLngBounds.builder()
+                    var count = 0
+                    availableRoutes.forEach { r ->
+                        r.points.forEach { pt ->
+                            boundsBuilder.include(pt)
+                            count++
+                        }
                     }
-                }
-                if (count > 0) {
-                    map.animateCamera(GmsCameraUpdateFactory.newLatLngBounds(boundsBuilder.build(), 120))
-                }
-            } catch (_: Exception) {}
+                    if (count > 0) {
+                        val padPx = (28f * mapView.resources.displayMetrics.density).toInt()
+                        map.animateCamera(GmsCameraUpdateFactory.newLatLngBounds(boundsBuilder.build(), padPx))
+                        lastFramedRoutesKey = routesKey
+                    }
+                } catch (_: Exception) {}
+            }
         }
         routePolylines = newPolylines
+        routeCalloutMarkers = newCallouts
     }
 
     // Perbarui garis biru (sisa rute), overlay macet (kuning/merah), & garis abu-abu redup secara real-time pada Google Maps SDK
@@ -2380,13 +2427,9 @@ private fun GoogleMapsOfficialEngine(
     Box(modifier = modifier) {
         AndroidView(
             factory = {
-                mapView.addOnLayoutChangeListener { v, _, top, _, bottom, _, _, _, _ ->
-                    val h = bottom - top
-                    val w = v.width
-                    if (h > 0 && w > 0) {
-                        val topPadding = (h * 0.44f).toInt()
-                        val rightPadding = (310f * v.resources.displayMetrics.density).toInt().coerceAtMost((w * 0.36f).toInt())
-                        googleMap?.setPadding(0, topPadding, rightPadding, 0)
+                mapView.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+                    applyAutoMapPadding(v, latestIsRoutePreview) { l, t, r, b ->
+                        googleMap?.setPadding(l, t, r, b)
                     }
                 }
                 mapView.getMapAsync { map ->
@@ -2408,12 +2451,8 @@ private fun GoogleMapsOfficialEngine(
                         target?.let { onCameraCenterChanged(it) }
                     }
 
-                    val h = mapView.height
-                    val w = mapView.width
-                    if (h > 0 && w > 0) {
-                        val topPadding = (h * 0.44f).toInt()
-                        val rightPadding = (310f * mapView.resources.displayMetrics.density).toInt().coerceAtMost((w * 0.36f).toInt())
-                        map.setPadding(0, topPadding, rightPadding, 0)
+                    applyAutoMapPadding(mapView, latestIsRoutePreview) { l, t, r, b ->
+                        map.setPadding(l, t, r, b)
                     }
 
                     if (hasLocationPermission) {
@@ -2426,6 +2465,16 @@ private fun GoogleMapsOfficialEngine(
                         val clickedIdx = routePolylines.indexOf(clickedPolyline)
                         if (clickedIdx >= 0) {
                             onSelectRoute(clickedIdx)
+                        }
+                    }
+
+                    map.setOnMarkerClickListener { marker ->
+                        val routeIdx = marker.tag as? Int
+                        if (routeIdx != null) {
+                            onSelectRoute(routeIdx)
+                            true
+                        } else {
+                            false
                         }
                     }
 
@@ -2778,6 +2827,98 @@ private fun createNavArrowBitmap(context: Context): Bitmap {
     }
     canvas.drawPath(path, paintArrow)
 
+    return bitmap
+}
+
+private fun applyAutoMapPadding(
+    view: android.view.View,
+    isRoutePreview: Boolean,
+    apply: (left: Int, top: Int, right: Int, bottom: Int) -> Unit,
+) {
+    val h = view.height
+    val w = view.width
+    if (h <= 0 || w <= 0) return
+    val d = view.resources.displayMetrics.density
+    val rightPadding = (310f * d).toInt().coerceAtMost((w * 0.36f).toInt())
+    if (isRoutePreview) {
+        val leftPadding = (66f * d).toInt()
+        val topPadding = (104f * d).toInt().coerceAtMost((h * 0.28f).toInt())
+        val bottomPadding = (114f * d).toInt().coerceAtMost((h * 0.34f).toInt())
+        apply(leftPadding, topPadding, rightPadding, bottomPadding)
+    } else {
+        val topPadding = (h * 0.44f).toInt()
+        apply(0, topPadding, rightPadding, 0)
+    }
+}
+
+private fun createRouteCalloutBitmap(
+    context: Context,
+    label: String,
+    isSelected: Boolean,
+): Bitmap {
+    val density = context.resources.displayMetrics.density
+    val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = if (isSelected) AndroidColor.WHITE else AndroidColor.parseColor("#E2E8F0")
+        textSize = 12f * density
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        textAlign = Paint.Align.CENTER
+    }
+    val textWidth = textPaint.measureText(label)
+    val padH = 9f * density
+    val padV = 5f * density
+    val pointerH = 5f * density
+    val borderStroke = 1.2f * density
+    val fontMetrics = textPaint.fontMetrics
+    val textHeight = fontMetrics.descent - fontMetrics.ascent
+
+    val pillW = textWidth + padH * 2f
+    val pillH = textHeight + padV * 2f
+    val totalW = (pillW + borderStroke * 2f).toInt().coerceAtLeast(1)
+    val totalH = (pillH + pointerH + borderStroke * 2f).toInt().coerceAtLeast(1)
+
+    val bitmap = Bitmap.createBitmap(totalW, totalH, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val rect = RectF(
+        borderStroke,
+        borderStroke,
+        borderStroke + pillW,
+        borderStroke + pillH,
+    )
+    val radius = pillH / 2f
+
+    val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = if (isSelected) {
+            AndroidColor.parseColor(COLOR_ROUTE_NORMAL)
+        } else {
+            AndroidColor.parseColor("#18212E")
+        }
+    }
+    val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = borderStroke
+        color = if (isSelected) {
+            AndroidColor.parseColor("#7CC0FF")
+        } else {
+            AndroidColor.parseColor("#64748B")
+        }
+    }
+
+    canvas.drawRoundRect(rect, radius, radius, bgPaint)
+    canvas.drawRoundRect(rect, radius, radius, strokePaint)
+
+    val cx = totalW / 2f
+    val pointerTopY = borderStroke + pillH - 1f
+    val pointerPath = Path().apply {
+        moveTo(cx - pointerH * 0.9f, pointerTopY)
+        lineTo(cx + pointerH * 0.9f, pointerTopY)
+        lineTo(cx, pointerTopY + pointerH)
+        close()
+    }
+    canvas.drawPath(pointerPath, bgPaint)
+
+    val textY = rect.centerY() - (fontMetrics.ascent + fontMetrics.descent) / 2f
+    canvas.drawText(label, cx, textY, textPaint)
     return bitmap
 }
 
