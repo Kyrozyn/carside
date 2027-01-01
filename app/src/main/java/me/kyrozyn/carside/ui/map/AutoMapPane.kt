@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -36,6 +37,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -356,6 +358,7 @@ fun AutoMapPane(
     autoMapEngine: AutoMapEngine = AutoMapEngine.MAPLIBRE,
     autoNavigationManager: AutoNavigationManager? = null,
     onSwitchToMapLibre: () -> Unit = {},
+    onRoutePreviewChanged: (Boolean) -> Unit = {},
     rightOverlayWidthDp: androidx.compose.ui.unit.Dp = 316.dp,
     modifier: Modifier = Modifier,
 ) {
@@ -373,6 +376,14 @@ fun AutoMapPane(
     val activeRoute = navState.activeRoute
     val currentStepIndex = navState.currentStepIndex
     val passedPointIndex = navState.passedPointIndex
+    val isRoutePreview = selectedPlace != null && !isNavigating
+    val latestOnRoutePreviewChanged by rememberUpdatedState(onRoutePreviewChanged)
+    LaunchedEffect(isRoutePreview) {
+        latestOnRoutePreviewChanged(isRoutePreview)
+    }
+    DisposableEffect(Unit) {
+        onDispose { latestOnRoutePreviewChanged(false) }
+    }
 
     // Mode tampilan peta otomatis mengikuti jam lokal (06:00–17:59 Terang, 18:00–05:59 Gelap),
     // dan dapat di-override manual lewat tombol Layers (Terang → Gelap → Satelit).
@@ -649,7 +660,7 @@ fun AutoMapPane(
         }
 
         // ── TOP BAR: Search + Kategori Cepat dalam 1 baris (responsif) ──
-        if (!isNavigating) {
+        if (!isNavigating && !isRoutePreview) {
             Row(
                 modifier = Modifier
                     .align(Alignment.TopStart)
@@ -1011,7 +1022,7 @@ fun AutoMapPane(
                     onClick = cycleVisualMode,
                 )
             }
-        } else if (searchResults.isEmpty() && !isSearching) {
+        } else if (!isRoutePreview && searchResults.isEmpty() && !isSearching) {
             Row(
                 modifier = Modifier
                     .align(Alignment.TopStart)
@@ -1049,11 +1060,15 @@ fun AutoMapPane(
             }
         }
 
-        // ── PILL ZOOM + / - (Pojok Kiri Bawah sesuai preview) ──
+        // ── PILL ZOOM + / - (Kiri bawah saat normal, kanan bawah saat preview rute) ──
         Surface(
             modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(start = 16.dp, bottom = 16.dp)
+                .align(if (isRoutePreview) Alignment.BottomEnd else Alignment.BottomStart)
+                .padding(
+                    start = if (isRoutePreview) 0.dp else 16.dp,
+                    end = if (isRoutePreview) 16.dp else 0.dp,
+                    bottom = 16.dp,
+                )
                 .width(42.dp),
             shape = RoundedCornerShape(21.dp),
             color = Color(0xFF13171F).copy(alpha = 0.90f),
@@ -1090,208 +1105,282 @@ fun AutoMapPane(
             }
         }
 
-        // ── CARD DETAIL TUJUAN & RUTE (Ringkas 2 Baris, Kontras Tinggi agar Peta Tetap Luas) ──
+        // ── PANEL RUTE SAMPING KIRI (Gaya Google Maps Landscape — Peta Kanan Terbuka Penuh) ──
         if (selectedPlace != null && !isNavigating) {
             val place = selectedPlace
+            val chipAccent = Color(0xFF2CE8FF)
 
             Surface(
                 modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .fillMaxWidth()
-                    .padding(start = 66.dp, bottom = 12.dp, end = rightOverlayWidthDp + 10.dp),
-                shape = RoundedCornerShape(18.dp),
+                    .align(Alignment.CenterStart)
+                    .fillMaxHeight()
+                    .width(286.dp)
+                    .padding(12.dp),
+                shape = RoundedCornerShape(20.dp),
                 color = Color(0xFF10171F).copy(alpha = 0.96f),
-                shadowElevation = 4.dp,
+                shadowElevation = 6.dp,
                 border = androidx.compose.foundation.BorderStroke(
                     1.dp,
                     Color.White.copy(alpha = 0.14f),
                 ),
             ) {
-                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-                    // Baris 1: Nama tujuan + alamat singkat + tombol tutup
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = place.name,
-                                style = MaterialTheme.typography.titleSmall,
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            val selSummary = activeRoute?.summary?.takeIf { it.isNotBlank() }
-                            val subText = if (selSummary != null && availableRoutes.isNotEmpty()) {
-                                "via $selSummary"
-                            } else {
-                                place.address
-                            }
-                            Text(
-                                text = subText,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Color(0xFF9AA7B8),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        IconButton(
-                            onClick = {
-                                isCameraFollowingUser = true
-                                autoNavigationManager?.stopNavigation()
-                            },
-                            modifier = Modifier.size(30.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Close,
-                                contentDescription = "Tutup",
-                                tint = Color(0xFFCBD5E1),
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                    }
-
-                    Spacer(Modifier.height(8.dp))
-
-                    // Baris 2: Pilihan rute horizontal ringkas + Tombol Mulai Navigasi
-                    if (isCalculatingRoute) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.padding(vertical = 4.dp),
-                        ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
-                                strokeWidth = 2.dp,
-                                color = Color(0xFF2CE8FF),
-                            )
-                            Text(
-                                text = "Mencari rute terbaik...",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFFCBD5E1),
-                            )
-                        }
-                    } else if (availableRoutes.isNotEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    // Header Asal -> Tujuan + Tombol Tutup
+                    Column(modifier = Modifier.fillMaxWidth()) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
-                                availableRoutes.forEachIndexed { idx, r ->
-                                    val isSelected = idx == selectedRouteIndex
-                                    val chipAccent = Color(0xFF2CE8FF)
-                                    Surface(
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Box(
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .clickable { autoNavigationManager?.selectRoute(idx) },
-                                        shape = RoundedCornerShape(12.dp),
+                                            .size(8.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(0xFF4DA3FF)),
+                                    )
+                                    Text(
+                                        text = "Lokasi Anda",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = Color(0xFF9AA7B8),
+                                        maxLines = 1,
+                                    )
+                                }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(8.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(0xFFFF5252)),
+                                    )
+                                    Text(
+                                        text = place.name,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                Text(
+                                    text = place.address,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color(0xFF7D8B9E),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(start = 16.dp),
+                                )
+                            }
+
+                            IconButton(
+                                onClick = {
+                                    isCameraFollowingUser = true
+                                    autoNavigationManager?.stopNavigation()
+                                },
+                                modifier = Modifier.size(30.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "Tutup",
+                                    tint = Color(0xFFCBD5E1),
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = 10.dp),
+                            color = Color.White.copy(alpha = 0.10f),
+                        )
+                    }
+
+                    // Tengah: Daftar Pilihan Rute Vertikal (Scrollable)
+                    if (isCalculatingRoute) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(22.dp),
+                                    strokeWidth = 2.5.dp,
+                                    color = chipAccent,
+                                )
+                                Text(
+                                    text = "Mencari rute terbaik...",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color(0xFFCBD5E1),
+                                )
+                            }
+                        }
+                    } else if (availableRoutes.isNotEmpty()) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            availableRoutes.forEachIndexed { idx, r ->
+                                val isSelected = idx == selectedRouteIndex
+                                Surface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .clickable { autoNavigationManager?.selectRoute(idx) },
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = if (isSelected) {
+                                        chipAccent.copy(alpha = 0.16f)
+                                    } else {
+                                        Color.White.copy(alpha = 0.05f)
+                                    },
+                                    border = androidx.compose.foundation.BorderStroke(
+                                        width = if (isSelected) 1.5.dp else 1.dp,
                                         color = if (isSelected) {
-                                            chipAccent.copy(alpha = 0.18f)
+                                            chipAccent
                                         } else {
-                                            Color.White.copy(alpha = 0.06f)
+                                            Color.White.copy(alpha = 0.10f)
                                         },
-                                        border = androidx.compose.foundation.BorderStroke(
-                                            width = if (isSelected) 1.5.dp else 1.dp,
-                                            color = if (isSelected) {
-                                                chipAccent
-                                            } else {
-                                                Color.White.copy(alpha = 0.12f)
-                                            },
-                                        ),
+                                    ),
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp),
                                     ) {
-                                        Column(
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween,
                                         ) {
                                             Row(
                                                 verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
                                             ) {
                                                 Text(
                                                     text = r.durationText,
-                                                    style = MaterialTheme.typography.labelLarge,
+                                                    style = MaterialTheme.typography.titleMedium,
                                                     fontWeight = FontWeight.Bold,
                                                     color = if (isSelected) chipAccent else Color.White,
                                                     maxLines = 1,
                                                 )
                                                 if (idx == 0) {
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .size(6.dp)
-                                                            .clip(CircleShape)
-                                                            .background(Color(0xFF4ADE80)),
-                                                    )
+                                                    Surface(
+                                                        shape = RoundedCornerShape(5.dp),
+                                                        color = Color(0xFF4ADE80).copy(alpha = 0.18f),
+                                                    ) {
+                                                        Text(
+                                                            text = "Tercepat",
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = Color(0xFF4ADE80),
+                                                            fontWeight = FontWeight.Bold,
+                                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                                                        )
+                                                    }
                                                 }
                                             }
                                             Text(
                                                 text = r.distanceText,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = Color(0xFF9AA7B8),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = Color(0xFFCBD5E1),
                                                 maxLines = 1,
                                             )
                                         }
+                                        val viaLabel = if (r.summary.isNotBlank()) "via ${r.summary}" else "Rute ${idx + 1}"
+                                        Text(
+                                            text = viaLabel,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = Color(0xFF9AA7B8),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
                                     }
                                 }
                             }
-
-                            Button(
-                                onClick = {
-                                    isCameraFollowingUser = true
-                                    recenterTrigger = System.currentTimeMillis()
-                                    autoNavigationManager?.startNavigation()
-                                },
-                                shape = RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(0xFF2CE8FF),
-                                    contentColor = Color(0xFF061318),
-                                ),
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                            ) {
-                                Icon(
-                                    Icons.Default.DirectionsCar,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                                Spacer(Modifier.width(5.dp))
-                                Text(
-                                    text = "Mulai",
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                )
-                            }
                         }
-                    } else {
+
+                        Spacer(Modifier.height(10.dp))
+
                         Button(
                             onClick = {
-                                val startLatLng = userLocation?.let { GmsLatLng(it.latitude, it.longitude) }
-                                    ?: cameraCenterTarget
-                                    ?: GmsLatLng(-6.1754, 106.8272)
-                                isCalculatingRoute = true
-                                coroutineScope.launch {
-                                    val routes = GoogleMapsHelper.getRoutes(
-                                        startLatLng,
-                                        place.latLng,
-                                        effectiveApiKey,
-                                        originHeadingDegrees = userLocation?.let { loc -> loc.bearingDegrees?.takeIf { (loc.speedMps ?: 0f) >= 2.0f } },
-                                    )
-                                    autoNavigationManager?.setPreviewRoutes(place, routes)
-                                    isCalculatingRoute = false
-                                }
+                                isCameraFollowingUser = true
+                                recenterTrigger = System.currentTimeMillis()
+                                autoNavigationManager?.startNavigation()
                             },
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = chipAccent,
+                                contentColor = Color(0xFF061318),
+                            ),
+                            contentPadding = PaddingValues(vertical = 11.dp),
                         ) {
-                            Icon(Icons.Default.Directions, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text("Dapatkan Petunjuk Arah")
+                            Icon(
+                                Icons.Default.DirectionsCar,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "Mulai Navigasi",
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                            )
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
+                            contentAlignment = Alignment.BottomCenter,
+                        ) {
+                            Button(
+                                onClick = {
+                                    val startLatLng = userLocation?.let { GmsLatLng(it.latitude, it.longitude) }
+                                        ?: cameraCenterTarget
+                                        ?: GmsLatLng(-6.1754, 106.8272)
+                                    isCalculatingRoute = true
+                                    coroutineScope.launch {
+                                        val routes = GoogleMapsHelper.getRoutes(
+                                            startLatLng,
+                                            place.latLng,
+                                            effectiveApiKey,
+                                            originHeadingDegrees = userLocation?.let { loc -> loc.bearingDegrees?.takeIf { (loc.speedMps ?: 0f) >= 2.0f } },
+                                        )
+                                        autoNavigationManager?.setPreviewRoutes(place, routes)
+                                        isCalculatingRoute = false
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = chipAccent,
+                                    contentColor = Color(0xFF061318),
+                                ),
+                            ) {
+                                Icon(Icons.Default.Directions, contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Dapatkan Petunjuk Arah", fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }
@@ -2839,13 +2928,15 @@ private fun applyAutoMapPadding(
     val w = view.width
     if (h <= 0 || w <= 0) return
     val d = view.resources.displayMetrics.density
-    val rightPadding = (310f * d).toInt().coerceAtMost((w * 0.36f).toInt())
     if (isRoutePreview) {
-        val leftPadding = (66f * d).toInt()
-        val topPadding = (104f * d).toInt().coerceAtMost((h * 0.28f).toInt())
-        val bottomPadding = (114f * d).toInt().coerceAtMost((h * 0.34f).toInt())
+        // Panel rute berada di sisi kiri (286dp + padding 12dp); kartu kanan, top bar, dan toolbar disembunyikan.
+        val leftPadding = (302f * d).toInt().coerceAtMost((w * 0.44f).toInt())
+        val topPadding = (28f * d).toInt()
+        val rightPadding = (32f * d).toInt()
+        val bottomPadding = (28f * d).toInt()
         apply(leftPadding, topPadding, rightPadding, bottomPadding)
     } else {
+        val rightPadding = (310f * d).toInt().coerceAtMost((w * 0.36f).toInt())
         val topPadding = (h * 0.44f).toInt()
         apply(0, topPadding, rightPadding, 0)
     }

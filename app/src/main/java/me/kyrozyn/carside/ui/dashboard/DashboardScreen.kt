@@ -158,11 +158,17 @@ fun DashboardScreen(
             ) {
                 var showMapOverride by remember { mutableStateOf(false) }
                 var showMapWhileOffline by remember { mutableStateOf(false) }
+                var isAutoRoutePreview by remember { mutableStateOf(false) }
                 LaunchedEffect(uiState.navigation.active) {
                     if (!uiState.navigation.active) showMapOverride = false
                 }
                 LaunchedEffect(uiState.isOnline) {
                     if (uiState.isOnline) showMapWhileOffline = false
+                }
+                LaunchedEffect(uiState.autoModeEnabled, uiState.isOnline, showMapWhileOffline) {
+                    if (!uiState.autoModeEnabled || (!uiState.isOnline && !showMapWhileOffline)) {
+                        isAutoRoutePreview = false
+                    }
                 }
 
                 val hideMapForOffline = !uiState.isOnline && !showMapWhileOffline
@@ -200,6 +206,7 @@ fun DashboardScreen(
                             autoNavigationManager = autoNavigationManager,
                             onOpenSettings = onOpenSettings,
                             onSwitchToMapLibre = onSwitchToMapLibre,
+                            onRoutePreviewChanged = { isAutoRoutePreview = it },
                             rightOverlayWidthDp = rightOverlayReserved,
                             modifier = Modifier.fillMaxSize(),
                         )
@@ -261,6 +268,8 @@ fun DashboardScreen(
                 }
 
                 // ── KOLOM KARTU MENGAMBANG KANAN (Info/Pesan + Media Player) ──
+                // Disembunyikan sementara saat preview rute Auto Mode agar peta terbuka luas seperti Google Maps.
+                if (!isAutoRoutePreview) {
                 Column(
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
@@ -312,6 +321,7 @@ fun DashboardScreen(
                             )
                         }
                     }
+                }
                 }
             }
         }
