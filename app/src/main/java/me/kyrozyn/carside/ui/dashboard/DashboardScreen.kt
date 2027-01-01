@@ -222,17 +222,17 @@ fun DashboardScreen(
                     if (!uiState.isOnline && showMapWhileOffline) {
                         Surface(
                             modifier = Modifier
-                                .align(Alignment.TopEnd)
+                                .align(Alignment.BottomEnd)
                                 .padding(
-                                    top = if (isCompactHeight) 8.dp else 12.dp,
-                                    end = rightOverlayReserved + 8.dp,
+                                    bottom = if (isCompactHeight) 12.dp else 16.dp,
+                                    end = rightOverlayReserved + 12.dp,
                                 )
                                 .clip(RoundedCornerShape(50))
                                 .clickable { showMapWhileOffline = false },
                             shape = RoundedCornerShape(50),
-                            color = Color(0xFF10171F).copy(alpha = 0.90f),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
-                            shadowElevation = 4.dp,
+                            color = Color(0xFF13171F).copy(alpha = 0.90f),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.11f)),
+                            shadowElevation = 2.dp,
                         ) {
                             Row(
                                 modifier = Modifier.padding(
