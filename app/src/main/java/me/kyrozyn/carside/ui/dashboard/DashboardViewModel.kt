@@ -307,15 +307,21 @@ class DashboardViewModel(
                         return@collect
                     }
                     if (loc == null || loc.speedMps == null) return@collect
+                    val acc = loc.accuracyMeters
+                    if (acc != null && acc > SPEED_WARNING_MAX_ACCURACY_METERS) return@collect
                     val speedKmh = loc.speedMps!! * MPS_TO_KMH
+                    if (speedKmh > SPEED_WARNING_MAX_REALISTIC_KMH) return@collect
                     val now = System.currentTimeMillis()
-                    val above = speedKmh > SPEED_WARNING_THRESHOLD_KMH
-                    val crossedUp = above && !speedWarningWasAbove
-                    speedWarningWasAbove = above
-                    if (!crossedUp) return@collect
-                    if (now - lastSpeedWarningAtMs < SPEED_WARNING_COOLDOWN_MS) return@collect
-                    lastSpeedWarningAtMs = now
-                    container.softSpeedTonePlayer.play()
+                    if (speedKmh > SPEED_WARNING_THRESHOLD_KMH) {
+                        val crossedUp = !speedWarningWasAbove
+                        speedWarningWasAbove = true
+                        if (!crossedUp) return@collect
+                        if (now - lastSpeedWarningAtMs < SPEED_WARNING_COOLDOWN_MS) return@collect
+                        lastSpeedWarningAtMs = now
+                        container.softSpeedTonePlayer.play()
+                    } else if (speedKmh < SPEED_WARNING_RESET_KMH) {
+                        speedWarningWasAbove = false
+                    }
                 }
         }
     }
@@ -412,6 +418,9 @@ class DashboardViewModel(
 
         private const val MPS_TO_KMH = 3.6f
         private const val SPEED_WARNING_THRESHOLD_KMH = 90f
+        private const val SPEED_WARNING_RESET_KMH = 85f
+        private const val SPEED_WARNING_MAX_ACCURACY_METERS = 35f
+        private const val SPEED_WARNING_MAX_REALISTIC_KMH = 250f
         private const val SPEED_WARNING_COOLDOWN_MS = 10 * 60 * 1_000L
 
         private const val LYRICS_DEBOUNCE_MS = 600L
