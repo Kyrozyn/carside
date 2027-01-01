@@ -484,12 +484,12 @@ fun AutoMapPane(
                 )
             } ?: Double.MAX_VALUE
             val arrivedAlongRoute =
-                progress.remainingDistanceMeters < 40.0 &&
-                    progress.offRouteDistanceMeters < 65.0 &&
-                    (progress.segmentIndex > 0 || route.distanceMeters <= 60L)
+                progress.remainingDistanceMeters < 100.0 &&
+                    progress.offRouteDistanceMeters < 120.0 &&
+                    (progress.segmentIndex > 0 || route.distanceMeters <= 120L)
             val arrivedDirectToDest =
-                directDistanceMeters <= 50.0 &&
-                    (progress.segmentIndex > 0 || route.distanceMeters <= 60L || directDistanceMeters <= 30.0)
+                directDistanceMeters <= 100.0 &&
+                    (progress.segmentIndex > 0 || route.distanceMeters <= 120L || directDistanceMeters <= 50.0)
             if (arrivedAlongRoute || arrivedDirectToDest) {
                 android.widget.Toast.makeText(context, "Anda telah tiba di tujuan", android.widget.Toast.LENGTH_SHORT).show()
                 autoNavigationManager?.stopNavigation()
