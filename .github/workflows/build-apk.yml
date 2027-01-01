@@ -49,7 +49,29 @@ jobs:
           echo "VERSION_CODE=${V_CODE}" >> $GITHUB_OUTPUT
           echo "VERSION_NAME=${V_NAME}" >> $GITHUB_OUTPUT
 
-      - name: Build APKs & AAB (Release & Debug)
+      - name: Build Release APK (without Google Maps API Key)
+        env:
+          KEYSTORE_FILE: ../release.keystore
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          MAPS_API_KEY: ""
+          VERSION_CODE: ${{ env.VERSION_CODE }}
+          VERSION_NAME: ${{ env.VERSION_NAME }}
+        run: |
+          ./gradlew assembleRelease \
+            -PVERSION_CODE="${VERSION_CODE}" \
+            -PVERSION_NAME="${VERSION_NAME}" \
+            -PKEYSTORE_FILE="${KEYSTORE_FILE}" \
+            -PKEYSTORE_PASSWORD="${KEYSTORE_PASSWORD}" \
+            -PKEY_ALIAS="${KEY_ALIAS}" \
+            -PKEY_PASSWORD="${KEY_PASSWORD}" \
+            -PMAPS_API_KEY="" \
+            --no-daemon
+          mkdir -p build-apks
+          cp app/build/outputs/apk/release/app-release.apk build-apks/carside-release.apk
+
+      - name: Build Release AAB (with Google Maps API Key)
         env:
           KEYSTORE_FILE: ../release.keystore
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -59,7 +81,7 @@ jobs:
           VERSION_CODE: ${{ env.VERSION_CODE }}
           VERSION_NAME: ${{ env.VERSION_NAME }}
         run: |
-          ./gradlew assembleRelease bundleRelease \
+          ./gradlew bundleRelease \
             -PVERSION_CODE="${VERSION_CODE}" \
             -PVERSION_NAME="${VERSION_NAME}" \
             -PKEYSTORE_FILE="${KEYSTORE_FILE}" \
@@ -68,12 +90,8 @@ jobs:
             -PKEY_PASSWORD="${KEY_PASSWORD}" \
             -PMAPS_API_KEY="${MAPS_API_KEY}" \
             --no-daemon
-
-      - name: Prepare Artifacts
-        run: |
           mkdir -p build-apks
-          cp app/build/outputs/apk/release/app-release.apk build-apks/carside-release.apk || true
-          cp app/build/outputs/bundle/release/app-release.aab build-apks/carside-release.aab || true
+          cp app/build/outputs/bundle/release/app-release.aab build-apks/carside-release.aab
 
       - name: Upload Artifacts
         uses: actions/upload-artifact@v4
@@ -92,3 +110,16 @@ jobs:
             build-apks/carside-release.aab
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Prune Old Releases
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          CURRENT_TAG="v${{ env.VERSION_NAME }}"
+          gh release list --limit 1000 --json tagName --jq '.[].tagName' | while read -r tag; do
+            if [ -n "$tag" ] && [ "$tag" != "$CURRENT_TAG" ]; then
+              echo "Deleting old release: $tag"
+              gh release delete "$tag" --yes || true
+            fi
+          done
