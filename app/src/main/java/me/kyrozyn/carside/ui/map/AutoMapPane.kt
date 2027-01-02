@@ -1770,11 +1770,14 @@ private fun MapLibreEngine(
         map.animateCamera(MlCameraUpdateFactory.zoomTo(newZoom), 300)
     }
 
-    // Re-center kamera secara manual saat tombol MyLocation diklik
+    // Re-center kamera secara manual saat tombol MyLocation diklik atau mulai navigasi
     LaunchedEffect(recenterTrigger) {
         if (recenterTrigger == 0L) return@LaunchedEffect
         val map = mapRef ?: return@LaunchedEffect
         val loc = userLocation ?: return@LaunchedEffect
+        applyAutoMapPadding(mapView, latestIsRoutePreview) { l, t, r, b ->
+            map.setPadding(l, t, r, b)
+        }
         val latLng = MlLatLng(loc.latitude, loc.longitude)
         val targetZoom = if (isNavigating) 18.0 else 17.0
         val isLowEnd = me.kyrozyn.carside.core.DevicePerf.isLowEndDevice(context)
@@ -1789,6 +1792,26 @@ private fun MapLibreEngine(
         map.animateCamera(MlCameraUpdateFactory.newCameraPosition(cameraPosition), 600)
         onCameraCenterChanged(GmsLatLng(loc.latitude, loc.longitude))
         AppLogger.i("MapLibre", "Re-center ke lokasi pengguna: (${loc.latitude}, ${loc.longitude})")
+    }
+
+    // Saat baru masuk mode navigasi, langsung terapkan padding navigasi dan zoom dekat seperti tombol Pusatkan
+    LaunchedEffect(mapRef, isNavigating) {
+        if (!isNavigating) return@LaunchedEffect
+        val map = mapRef ?: return@LaunchedEffect
+        applyAutoMapPadding(mapView, isRoutePreview = false) { l, t, r, b ->
+            map.setPadding(l, t, r, b)
+        }
+        val loc = latestUserLocation ?: return@LaunchedEffect
+        val isLowEnd = me.kyrozyn.carside.core.DevicePerf.isLowEndDevice(context)
+        val targetTilt = if (isLowEnd) 0.0 else 50.0
+        val cameraPosition = MlCameraPosition.Builder()
+            .target(MlLatLng(loc.latitude, loc.longitude))
+            .zoom(18.0)
+            .bearing(effectiveBearing.toDouble())
+            .tilt(targetTilt)
+            .build()
+        map.animateCamera(MlCameraUpdateFactory.newCameraPosition(cameraPosition), 600)
+        onCameraCenterChanged(GmsLatLng(loc.latitude, loc.longitude))
     }
 
     var lastCameraBearing by remember { mutableStateOf(0f) }
@@ -2151,11 +2174,20 @@ private fun GoogleMapsOfficialEngine(
         AppLogger.i("GoogleMapsSDK", "GoogleMap state diperbarui (traffic=$isTrafficEnabled, satellite=$isSatellite, dark=$isDark)")
     }
 
-    // Re-center kamera secara manual saat tombol MyLocation diklik
+    val mapView = remember {
+        GmsMapView(context).apply {
+            onCreate(null)
+        }
+    }
+
+    // Re-center kamera secara manual saat tombol MyLocation diklik atau mulai navigasi
     LaunchedEffect(recenterTrigger) {
         if (recenterTrigger == 0L) return@LaunchedEffect
         val map = googleMap ?: return@LaunchedEffect
         val loc = userLocation ?: return@LaunchedEffect
+        applyAutoMapPadding(mapView, latestIsRoutePreview) { l, t, r, b ->
+            map.setPadding(l, t, r, b)
+        }
         val latLng = GmsLatLng(loc.latitude, loc.longitude)
         val targetZoom = if (isNavigating) 18.5f else 17.0f
         val isLowEnd = me.kyrozyn.carside.core.DevicePerf.isLowEndDevice(context)
@@ -2172,10 +2204,25 @@ private fun GoogleMapsOfficialEngine(
         AppLogger.i("GoogleMapsSDK", "Re-center ke lokasi pengguna: (${loc.latitude}, ${loc.longitude})")
     }
 
-    val mapView = remember {
-        GmsMapView(context).apply {
-            onCreate(null)
+    // Saat baru masuk mode navigasi, langsung terapkan padding navigasi dan zoom dekat seperti tombol Pusatkan
+    LaunchedEffect(googleMap, isNavigating) {
+        if (!isNavigating) return@LaunchedEffect
+        val map = googleMap ?: return@LaunchedEffect
+        applyAutoMapPadding(mapView, isRoutePreview = false) { l, t, r, b ->
+            map.setPadding(l, t, r, b)
         }
+        val loc = latestUserLocation ?: return@LaunchedEffect
+        val latLng = GmsLatLng(loc.latitude, loc.longitude)
+        val isLowEnd = me.kyrozyn.carside.core.DevicePerf.isLowEndDevice(context)
+        val targetTilt = if (isLowEnd) 0f else 55f
+        val cameraPosition = GmsCameraPosition.Builder()
+            .target(latLng)
+            .zoom(18.5f)
+            .bearing(effectiveBearing)
+            .tilt(targetTilt)
+            .build()
+        map.animateCamera(GmsCameraUpdateFactory.newCameraPosition(cameraPosition), 600, null)
+        onCameraCenterChanged(latLng)
     }
 
     DisposableEffect(lifecycleOwner, mapView) {
